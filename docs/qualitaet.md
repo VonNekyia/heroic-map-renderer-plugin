@@ -131,8 +131,13 @@ Das Plugin gibt die Datei mit `--quality-areas <datei>` an den Renderer
   auch vor `/heroicmap render` und `update`, nicht nur jede Sekunde.
 - **Ändern sich die Gebiete,** reicht ein Update: Es zeichnet die Kacheln,
   deren Stufe sich ändert. So auch das erste Update nach dem Wechsel auf
-  0.24.0: Es zeichnet die Kacheln in den Gebieten einmal neu, und Spieler
-  mit dem Mod laden diese Kacheln neu.
+  0.24.0: Es zeichnet die Kacheln neu, deren Gebiet genauer packt als der
+  Baum, und Spieler mit dem Mod laden diese Kacheln neu.
+- **Ein Gebiet unter oder auf der Stufe des Baums ändert keine Kachel:**
+  Je Kachel gilt die höchste Stufe aus Baum und Gebieten. An einem Baum in
+  `maximal` zeichnet darum kein Gebiet etwas neu. Der Baum merkt sich die
+  Gebiete aber: Stellt `/heroicmap repack` ihn später auf eine tiefere
+  Stufe um, packen ihre Kacheln mit der Stufe des Gebiets.
 - **Auch wenn niemand baut:** Ein Baum ruht im Takt nicht, solange die
   Datei, die sein nächster Lauf bekäme, jünger ist als der Beginn seines
   letzten fertigen Laufs, siehe [Läufe](laeufe.md), „Zeitplan“. Das Plugin
@@ -146,9 +151,10 @@ Das Plugin gibt die Datei mit `--quality-areas <datei>` an den Renderer
 - **`renderer.quality-areas: false`** schaltet die Gebiete ab. Das Plugin
   schreibt dann neben die Datei `keine-gebiete.json` mit leerer Liste und
   gibt diese; ohne den Schalter gälten die Gebiete weiter, die der Baum
-  sich gemerkt hat. Das erste Update danach zeichnet die Kacheln der
-  früheren Gebiete einmal neu, und Spieler mit dem Mod laden sie neu. Die
-  Datei der Gebiete schreibt das Plugin weiter; sie bleibt das Gedächtnis.
+  sich gemerkt hat. Das erste Update danach zeichnet die Kacheln neu,
+  deren Gebiet genauer packte als der Baum, und Spieler mit dem Mod laden
+  sie neu. Die Datei der Gebiete schreibt das Plugin weiter; sie bleibt
+  das Gedächtnis.
   Der Schlüssel gilt nach einem Neustart.
 - **Ist die Datei kaputt,** bricht der Renderer ab, bevor er etwas
   schreibt; der Fehler steht im Status. Fehlt sie, weil jemand sie bei

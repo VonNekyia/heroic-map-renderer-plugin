@@ -45,8 +45,10 @@ Der Plan steht als Kommentar an heroic-map-renderer#421, vom Reviewer am
 ## Folgen
 
 - Das erste Update nach dem Wechsel auf diese Fassung zeichnet die Kacheln
-  in den Gebieten einmal neu, und Spieler mit dem Mod laden diese Kacheln
-  neu. Ebenso das erste Update nach `false`, für die früheren Gebiete.
+  neu, deren Gebiet genauer packt als der Baum, und Spieler mit dem Mod
+  laden diese Kacheln neu. Ebenso das erste Update nach `false`. Ein
+  Gebiet unter oder auf der Stufe des Baums ändert keine Kachel, siehe
+  [Qualität je Gebiet](../qualitaet.md), „Was ein Lauf bekommt“.
 - `renderer.quality-areas` gilt nach einem Neustart. Dann ruht ohnehin kein
   Baum, bis er einen fertigen Lauf hatte.
 - Mit Gebieten rechnet jeder Lauf deren Tabelle. Was das kostet, steht in
