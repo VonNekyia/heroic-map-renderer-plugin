@@ -9,7 +9,7 @@ softdepend: [voicechat]
 commands:
   heroicmap:
     description: Karte rendern, Update, Nachverdichten, Status, Ampeln, Einstellen, Abbruch, Ebenen neu laden
-    usage: /<command> render [baum]|update|compact|status|check|set web an|aus|set web port <zahl>|set mod an|aus|cancel|layers
+    usage: /<command> render [baum]|update|compact|repack [baum]|status|check|set web an|aus|set web port <zahl>|set mod an|aus|cancel|layers
     permission: heroicmap.admin
   karte:
     description: Auf der Webkarte an- oder abmelden, für eigene Ebenen und Knöpfe

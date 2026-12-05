@@ -38,8 +38,17 @@ import java.util.stream.Stream;
  */
 final class Laeufe {
 
-    /** {@code VERDICHTEN}: --compact-tree, ein fertiger Baum kompakt nachgepackt. */
-    enum Art { VOLL, UPDATE, VERDICHTEN }
+    /**
+     * {@code VERDICHTEN}: --compact-tree, ein fertiger Baum kompakt nachgepackt. {@code UMPACKEN}: --repack, ein
+     * fertiger Baum ohne Welt auf die Stufe aus config.yml gebracht.
+     */
+    enum Art { VOLL, UPDATE, VERDICHTEN, UMPACKEN }
+
+    /**
+     * Wie ein Baum auf die Stufe kommt, die config.yml will: {@code repack} sagt, ob /heroicmap repack es kann,
+     * {@code ziel} nennt dann die Stufe für --quality; {@code satz} steht in Status und Ampel.
+     */
+    record Umstellen(boolean repack, String ziel, String satz) {}
 
     /** Ein Aufruf des Renderers für einen Baum; ein leiser schreibt nichts ins Log, wenn er nichts zeichnet. */
     record Auftrag(String baum, List<String> befehl, boolean leise) {}
@@ -50,12 +59,15 @@ final class Laeufe {
     private static final byte[] MAGIE = "HMRSTAND".getBytes(StandardCharsets.US_ASCII);
     /** Was ein abgebrochener Lauf neben stand.bin liegen lässt; liegt eins, ruht ein Baum nicht. */
     static final List<String> OFFEN = List.of("gebiet-offen.bin", "stand-neu.bin", "stand-neu-liegen.bin");
+    /** Liegt im Baum, solange ein Umpacken nicht fertig ist; darin sein Ziel. Siehe docs/laeufe.md, „Umpacken“. */
+    static final String UMPACKEN_OFFEN = "repack-offen.json";
     /** So viel vor dem Beginn des letzten Laufs zählt eine Datei noch als neu: FAT speichert die Zeit auf 2 s. */
     static final Duration TOLERANZ = Duration.ofSeconds(2);
     private static final String ABGEBROCHEN = "abgebrochen";
     private static final String NICHTS = "nichts zu zeichnen";
     private static final String GEZEICHNET = "Kacheln gezeichnet";
     private static final String VERDICHTET = "verdichtet";
+    private static final String UMGEPACKT = "umgepackt";
     private static final String BODEN = "Boden geschrieben";
     /** Die Zeile, mit der der Renderer ein Update ohne Änderung meldet. */
     private static final Pattern NICHTS_ZEILE = Pattern.compile("Update:\\s+nichts zu zeichnen");
@@ -80,6 +92,8 @@ final class Laeufe {
     private boolean abgebrochen;
     private final Map<String, Letzter> letzte = new LinkedHashMap<>();
     private final Map<String, Instant> erfolgreich = new LinkedHashMap<>();
+    /** Je Baum der Ausgang seines letzten Updates oder vollen Laufs seit dem Start; nur sie prüfen seinen Stand. */
+    private final Map<String, String> gelesen = new LinkedHashMap<>();
 
     /** Laufen nach jedem Baum, dessen Prozess fertig wurde, auch ohne Änderung, im Faden des Laufs. */
     private final List<Runnable> nachLauf = new CopyOnWriteArrayList<>();
@@ -125,6 +139,14 @@ final class Laeufe {
             return "Keinen Baum " + nur + " in config.yml, nur " + String.join(", ", ordner());
         }
         markiere();
+        if (art == Art.UMPACKEN) {
+            var gruende = new ArrayList<String>();
+            List<Auftrag> umpacken = planeUmpacken(nur, gruende);
+            if (!umpacken.isEmpty()) {
+                starte("Umpacken", umpacken);
+            }
+            return antwortUmpacken(umpacken, konf.baeume(), gruende);
+        }
         List<Auftrag> auftraege = plane(art, nur);
         if (auftraege.isEmpty()) {
             return "Kein Baum zu rendern, Gründe im Log.";
@@ -133,6 +155,7 @@ final class Laeufe {
             case VOLL -> "Voller Lauf";
             case UPDATE -> "Update";
             case VERDICHTEN -> "Nachverdichten";
+            case UMPACKEN -> "Umpacken";
         }, auftraege);
     }
 
@@ -192,6 +215,12 @@ final class Laeufe {
 
     /** Wie oben; mit {@code imTakt} ohne die Bäume, die ruhen. */
     List<Auftrag> plane(Art art, String nur, boolean imTakt) {
+        if (art == Art.UMPACKEN) {
+            var gruende = new ArrayList<String>();
+            List<Auftrag> umpacken = planeUmpacken(nur, gruende);
+            gruende.forEach(this::hinweis);
+            return umpacken;
+        }
         List<Auftrag> auftraege = new ArrayList<>();
         for (Konfiguration.Baum baum : konf.baeume()) {
             if (nur != null && !baum.ordner().equals(nur)) {
@@ -237,6 +266,64 @@ final class Laeufe {
             auftraege.add(new Auftrag(baum.ordner(), befehl(baum, art, resume), art == Art.UPDATE));
         }
         return auftraege;
+    }
+
+    /**
+     * Je Baum, den /heroicmap repack umpackt, ein Aufruf; für jeden anderen ein Satz in {@code gruende}. Ein Baum, der
+     * ohnehin einen vollen Lauf braucht, einer mit einem abgebrochenen Lauf und einer, dessen Stand seit dem Start
+     * kein Lauf prüfte, bleiben aus.
+     * Siehe docs/laeufe.md, „Umpacken“.
+     */
+    List<Auftrag> planeUmpacken(String nur, List<String> gruende) {
+        List<Auftrag> auftraege = new ArrayList<>();
+        for (Konfiguration.Baum baum : konf.baeume()) {
+            String o = baum.ordner();
+            if (nur != null && !o.equals(nur)) {
+                continue;
+            }
+            Path ordner = konf.kacheln().resolve(o);
+            String stufe = stufe(ordner);
+            String offen = umpackenOffen(ordner);
+            Umstellen u = umstellen(baum, stufe, offen, vollNoetig(o));
+            if (stufe == null) {
+                gruende.add(o + ": noch kein Baum zum Umpacken, erst /heroicmap render");
+            } else if (u == null) {
+                gruende.add(o + ": packt " + stufe + ", config.yml will nichts anderes");
+            } else if (!u.repack()) {
+                gruende.add(o + ": packt " + stufe + ", " + u.satz());
+            } else if (Stream.concat(OFFEN.stream(), Stream.of("gebiete-neu.json")).anyMatch(n -> Files.exists(ordner.resolve(n)))) {
+                // Der Renderer lehnte ihn ab: Ein abgebrochener Lauf kann andere Gebiete und einen halben Stand haben.
+                gruende.add(o + ": ein Lauf ist nicht fertig, erst "
+                        + (angefangen(ordner) == Art.VOLL ? "/heroicmap render " + o : "/heroicmap update"));
+            } else if (offen == null && !geprueft(o)) {
+                // Nach einem Neustart sagt erst ein Update, ob der Baum ohnehin einen vollen Lauf braucht. Ein offenes
+                // Umpacken war schon geprüft.
+                gruende.add(o + ": seit dem Start wurde noch kein Lauf fertig, erst /heroicmap update");
+            } else {
+                auftraege.add(new Auftrag(o, umpacken(baum, ordner, u.ziel()), false));
+            }
+        }
+        return auftraege;
+    }
+
+    /**
+     * Die Antwort auf /heroicmap repack: die Bäume mit ihrem Ziel, bei Bäumen zum Download in derselben Zeile der
+     * Hinweis auf den Mod, darunter je ausgelassenem Baum sein Satz.
+     */
+    static String antwortUmpacken(List<Auftrag> auftraege, List<Konfiguration.Baum> baeume, List<String> gruende) {
+        var zeilen = new ArrayList<String>();
+        if (auftraege.isEmpty()) {
+            zeilen.add("Kein Baum umzupacken.");
+        } else {
+            var geplant = auftraege.stream().map(Auftrag::baum).toList();
+            var download = baeume.stream().filter(Konfiguration.Baum::download).map(Konfiguration.Baum::ordner)
+                    .filter(geplant::contains).toList();
+            var ziele = auftraege.stream().map(a -> a.baum() + " nach " + a.befehl().get(a.befehl().indexOf("--quality") + 1)).toList();
+            zeilen.add("Umpacken gestartet, die Ausgabe steht im Log: " + String.join(", ", ziele) + "." + (download.isEmpty() ? ""
+                    : " Danach lädt jeder Spieler mit dem Mod " + String.join(", ", download) + " einmal ganz neu."));
+        }
+        gruende.forEach(g -> zeilen.add("Ausgelassen: " + g));
+        return String.join("\n", zeilen);
     }
 
     /**
@@ -346,6 +433,19 @@ final class Laeufe {
     }
 
     /**
+     * Umpacken mit --repack auf die Stufe {@code ziel}, ohne Welt und Assets, sonst wie {@link #verdichten}.
+     * Siehe docs/laeufe.md, „Umpacken“.
+     */
+    List<String> umpacken(Konfiguration.Baum baum, Path ordner, String ziel) {
+        List<String> b = new ArrayList<>(List.of(konf.renderer().toString(), "--repack", ordner.toString(), "--quality", ziel,
+                "--threads", Integer.toString(threads(Art.UMPACKEN)), "--low-priority"));
+        if (baum.download()) {
+            b.add("--manifest");
+        }
+        return b;
+    }
+
+    /**
      * Höhen, Boden ohne Laub und Felder mit --heights, ohne Kacheln; liest die ganze Welt, daher mit Threads wie
      * ein voller Lauf. Siehe docs/laeufe.md, „Boden ohne Laub“.
      */
@@ -380,16 +480,69 @@ final class Laeufe {
     }
 
     /**
-     * Was zu tun ist, wenn ein Baum mit {@code stufe} packt und config.yml eine andere will, oder null: Nur ein voller
-     * Lauf stellt um. Bei einem Baum zum Download steht in derselben Zeile, dass danach jeder Spieler mit dem Mod neu
-     * lädt. Siehe docs/laeufe.md, „Stufe“.
+     * Das Ziel eines Umpackens, das nicht fertig ist, aus repack-offen.json im Baum: leer, wenn es nicht lesbar ist,
+     * null ohne die Datei. Siehe docs/laeufe.md, „Umpacken“.
      */
-    static String abweichung(Konfiguration.Baum baum, String stufe) {
-        if (stufe == null || baum.stufe() == null || stufe.equals(baum.stufe())) {
+    static String umpackenOffen(Path ordner) {
+        Path datei = ordner.resolve(UMPACKEN_OFFEN);
+        if (!Files.exists(datei)) {
             return null;
         }
-        return "config will " + baum.stufe() + ": /heroicmap render " + baum.ordner() + " stellt um und zeichnet jede Kachel neu"
-                + (baum.download() ? "; danach lädt jeder Spieler mit dem Mod die Karte einmal ganz neu" : "");
+        try {
+            return JsonParser.parseString(Files.readString(datei)).getAsJsonObject().get("ziel") instanceof JsonPrimitive z
+                    && z.isString() ? z.getAsString() : "";
+        } catch (IOException | RuntimeException e) {
+            return "";
+        }
+    }
+
+    /**
+     * Was zu tun ist, wenn ein Baum mit {@code stufe} packt und config.yml eine andere will oder ein Umpacken nicht
+     * fertig ist; sonst null. {@code offen} kommt aus {@link #umpackenOffen}. Von maximal und maximal_compact aus
+     * stellt /heroicmap repack um, sonst nur ein voller Lauf; ebenso, wenn der Baum ihn mit {@code vollNoetig}
+     * ohnehin braucht oder ein offenes Umpacken ein anderes Ziel hat. Bei einem Baum zum Download steht in derselben
+     * Zeile, dass danach jeder Spieler mit dem Mod neu lädt. Siehe docs/laeufe.md, „Umpacken“.
+     */
+    static Umstellen umstellen(Konfiguration.Baum baum, String stufe, String offen, boolean vollNoetig) {
+        String will = baum.stufe();
+        boolean anders = will != null && !will.equals(stufe);
+        if (stufe == null || offen == null && !anders) {
+            return null;
+        }
+        // Ein offenes Umpacken setzt der Renderer nur mit seinem eigenen Ziel fort.
+        boolean fort = offen != null && (will == null || offen.isEmpty() || offen.equals(will));
+        boolean repack = !vollNoetig && (offen != null ? fort
+                : Konfiguration.STUFEN.indexOf(stufe) >= Konfiguration.STUFEN.indexOf("maximal_compact"));
+        // Ohne Stufe in config.yml kommt das Ziel aus der Datei; ist sie nicht lesbar, nennt es map.json schon.
+        String ziel = will != null ? will : offen == null || offen.isEmpty() ? stufe : offen;
+        var teile = new ArrayList<String>();
+        if (offen != null) {
+            teile.add("Umpacken" + (fort ? "" : " nach " + offen) + " nicht fertig");
+        }
+        if (anders) {
+            teile.add("config will " + will);
+        }
+        String o = baum.ordner();
+        String weg = !repack ? "/heroicmap render " + o + (anders ? " stellt um und" : "") + " zeichnet jede Kachel neu"
+                : offen != null ? "/heroicmap repack " + o + " setzt fort"
+                : "/heroicmap repack " + o + " stellt um, ohne die Welt neu zu zeichnen";
+        return new Umstellen(repack, ziel, String.join(", ", teile) + ": " + weg
+                + (baum.download() ? "; danach lädt jeder Spieler mit dem Mod die Karte einmal ganz neu" : ""));
+    }
+
+    /**
+     * Endete das letzte Update oder der letzte volle Lauf des Baums seit dem Start damit, dass erst ein voller Lauf
+     * nötig ist, siehe {@link #kurz}?
+     */
+    private synchronized boolean vollNoetig(String ordner) {
+        String ausgang = gelesen.get(ordner);
+        return ausgang != null && ausgang.contains(": erst /heroicmap render ");
+    }
+
+    /** Wurde das letzte Update oder der letzte volle Lauf des Baums seit dem Start fertig? Dann passt sein Stand zum Renderer. */
+    private synchronized boolean geprueft(String ordner) {
+        String ausgang = gelesen.get(ordner);
+        return GEZEICHNET.equals(ausgang) || NICHTS.equals(ausgang);
     }
 
     /**
@@ -522,11 +675,12 @@ final class Laeufe {
         }
         var packung = new ArrayList<String>();
         for (var baum : konf.baeume()) {
-            String p = stufe(konf.kacheln().resolve(baum.ordner()));
+            Path ordner = konf.kacheln().resolve(baum.ordner());
+            String p = stufe(ordner);
             if (p != null) {
-                String anders = abweichung(baum, p);
+                Umstellen u = umstellen(baum, p, umpackenOffen(ordner), vollNoetig(baum.ordner()));
                 // Der Renderer packt einen bestehenden schnellen Baum mit --compact weiter schnell.
-                packung.add(baum.ordner() + " " + p + (anders != null ? ", " + anders
+                packung.add(baum.ordner() + " " + p + (u != null ? ", " + u.satz()
                         : p.equals("maximal") && baum.stufe() == null && konf.kompakt()
                                 ? ", renderer.compact gilt nur für einen neuen Baum, /heroicmap compact packt ihn nach" : ""));
             }
@@ -670,6 +824,9 @@ final class Laeufe {
                 if (verdichten && ausgang.equals(GEZEICHNET)) {
                     ausgang = VERDICHTET;
                 }
+                if (a.befehl().contains("--repack") && ausgang.equals(GEZEICHNET)) {
+                    ausgang = UMGEPACKT;
+                }
                 // Kein Ausgang, der zählt oder die Hooks ruft: Keine Kachel ist neu.
                 if (a.befehl().contains("--heights") && ausgang.equals(GEZEICHNET)) {
                     ausgang = BODEN;
@@ -677,15 +834,19 @@ final class Laeufe {
                 var letzter = new Letzter(name, Instant.now(), Duration.ofNanos(System.nanoTime() - beginn), ausgang);
                 synchronized (this) {
                     letzte.put(a.baum(), letzter);
-                    // Ein fortgesetzter Lauf behält Kacheln von vor seinem Beginn, Nachverdichten liest die Welt nicht;
-                    // beide zählen nicht.
+                    // Nachverdichten, Umpacken und Boden lesen den Stand nicht.
+                    if (!verdichten && !a.befehl().contains("--repack") && !a.befehl().contains("--heights")) {
+                        gelesen.put(a.baum(), ausgang);
+                    }
+                    // Ein fortgesetzter Lauf behält Kacheln von vor seinem Beginn, Nachverdichten und Umpacken lesen die
+                    // Welt nicht; sie zählen nicht.
                     if ((ausgang.equals(GEZEICHNET) || ausgang.equals(NICHTS)) && !a.befehl().contains("--resume")) {
                         erfolgreich.put(a.baum(), start);
                     }
                 }
                 // Gleich nach dem Baum, nicht nach allen: sein Manifest kann neu sein, auch nach einem
                 // Update ohne Änderung, das ein fehlendes schrieb.
-                if (ausgang.equals(GEZEICHNET) || ausgang.equals(NICHTS) || ausgang.equals(VERDICHTET)) {
+                if (ausgang.equals(GEZEICHNET) || ausgang.equals(NICHTS) || ausgang.equals(VERDICHTET) || ausgang.equals(UMGEPACKT)) {
                     nachLauf.forEach(Runnable::run);
                 }
                 ergebnisse.add(a.baum() + " " + ausgang);

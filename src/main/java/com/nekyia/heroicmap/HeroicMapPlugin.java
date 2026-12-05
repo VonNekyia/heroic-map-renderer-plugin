@@ -54,7 +54,7 @@ import org.bukkit.plugin.messaging.PluginMessageListener;
  */
 public final class HeroicMapPlugin extends JavaPlugin implements PluginMessageListener, Listener {
 
-    private static final List<String> BEFEHLE = List.of("render", "update", "compact", "status", "cancel");
+    private static final List<String> BEFEHLE = List.of("render", "update", "compact", "repack", "status", "cancel");
     /** Wer sie hat, sieht Mitspieler und wird gesehen. Siehe docs/mitspieler.md, „Wer wen sieht“. */
     static final String SHOW = "heroicmap.show";
     /** Wer sie hat, bekommt im Mod die Ebenen. Siehe docs/ebenen.md, „Mod“. */
@@ -725,8 +725,8 @@ public final class HeroicMapPlugin extends JavaPlugin implements PluginMessageLi
         if (args.length >= 1 && args[0].equals("set")) {
             return setze(sender, args);
         }
-        // Nur render nimmt ein zweites Wort, den Ordner eines Baums. Siehe docs/laeufe.md, „Befehle“.
-        if (args.length != 1 && !(args.length == 2 && args[0].equals("render"))) {
+        // Nur render und repack nehmen ein zweites Wort, den Ordner eines Baums. Siehe docs/laeufe.md, „Befehle“.
+        if (args.length != 1 && !(args.length == 2 && (args[0].equals("render") || args[0].equals("repack")))) {
             return false;
         }
         if (args[0].equals("layers")) {
@@ -749,6 +749,7 @@ public final class HeroicMapPlugin extends JavaPlugin implements PluginMessageLi
             case "render" -> laeufe.starte(Laeufe.Art.VOLL, args.length == 2 ? args[1] : null);
             case "update" -> laeufe.starte(Laeufe.Art.UPDATE);
             case "compact" -> laeufe.starte(Laeufe.Art.VERDICHTEN);
+            case "repack" -> laeufe.starte(Laeufe.Art.UMPACKEN, args.length == 2 ? args[1] : null);
             case "status" -> laeufe.status() + (webserver != null ? "\n" + webserver.status() : "") + "\n" + ebenenStatus();
             case "cancel" -> laeufe.brichAb() ? "Der Lauf wird abgebrochen." : "Es läuft kein Lauf.";
             default -> null;
@@ -990,7 +991,7 @@ public final class HeroicMapPlugin extends JavaPlugin implements PluginMessageLi
                     : args.length == 2 && args[0].equals("ip") ? Stream.of("an", "aus") : Stream.<String>empty();
             return w.filter(b -> b.startsWith(args[args.length - 1])).toList();
         }
-        if (args.length == 2 && args[0].equals("render") && laeufe != null) {
+        if (args.length == 2 && (args[0].equals("render") || args[0].equals("repack")) && laeufe != null) {
             return laeufe.ordner().stream().filter(o -> o.startsWith(args[1])).toList();
         }
         if (args.length >= 2 && args[0].equals("set")) {

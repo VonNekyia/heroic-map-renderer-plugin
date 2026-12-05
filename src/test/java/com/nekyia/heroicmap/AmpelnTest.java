@@ -148,6 +148,20 @@ class AmpelnTest {
                 Ampeln.karte(baumMit(false, "small"), ordner, null).zeile());
         assertEquals("! Karte top-north-s: packt good, config will small: /heroicmap render top-north-s stellt um und zeichnet jede Kachel neu; "
                 + "danach lädt jeder Spieler mit dem Mod die Karte einmal ganz neu", Ampeln.karte(baumMit(true, "small"), ordner, null).zeile());
+        // Von maximal und maximal_compact aus nennt die Ampel repack; ein Umpacken, das nicht fertig ist, hält sie gelb.
+        Files.writeString(ordner.resolve("map.json"), "{\"compact\":true}");
+        assertEquals("! Karte top-north-s: packt maximal_compact, config will small: /heroicmap repack top-north-s stellt um, ohne die Welt neu "
+                + "zu zeichnen; danach lädt jeder Spieler mit dem Mod die Karte einmal ganz neu", Ampeln.karte(baumMit(true, "small"), ordner, null).zeile());
+        Files.writeString(ordner.resolve("map.json"), "{\"quality\":\"good\"}");
+        Path offen = Files.writeString(ordner.resolve("repack-offen.json"), "{\"quelle\":\"maximal\",\"ziel\":\"good\",\"beginn\":1}");
+        assertEquals("! Karte top-north-s: packt good, Umpacken nicht fertig: /heroicmap repack top-north-s setzt fort",
+                Ampeln.karte(baumMit(false, "good"), ordner, null).zeile(), "map.json nennt das Ziel schon");
+        assertEquals("! Karte top-north-s: packt good, Umpacken nicht fertig: /heroicmap repack top-north-s setzt fort",
+                Ampeln.karte(baumMit(false, null), ordner, null).zeile(), "auch ohne Stufe in der Config");
+        // Braucht der Baum ohnehin einen vollen Lauf, ist die Ampel rot und nennt render, nicht repack.
+        assertEquals("✖ Karte top-north-s: braucht einen vollen Lauf, neuer Renderer: /heroicmap render top-north-s",
+                Ampeln.karte(baumMit(false, "good"), ordner, "Fehler, Code 1: neuer Renderer: erst /heroicmap render top-north-s").zeile());
+        Files.delete(offen);
         // Ein Fehler des letzten Laufs geht vor.
         assertEquals("✖ Karte top-north-s: letzter Lauf: Fehler, Code 1: Region r.0.0.mca nicht gelesen",
                 Ampeln.karte(baumMit(false, "small"), ordner, "Fehler, Code 1: Region r.0.0.mca nicht gelesen").zeile());
