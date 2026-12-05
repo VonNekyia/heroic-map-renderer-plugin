@@ -16,7 +16,8 @@ import org.bukkit.configuration.ConfigurationSection;
 
 /**
  * Die Einstellungen aus config.yml, geprüft, alle Pfade absolut; {@code renderer} null ohne renderer.binary;
- * {@code kompakt}: volle Läufe mit --compact; {@code nexo}: das Pack von Nexo als letzte Asset-Wurzel. Siehe
+ * {@code kompakt}: volle Läufe mit --compact; {@code nexo}: das Pack von Nexo als letzte Asset-Wurzel;
+ * {@code gebiete}: Läufe bekommen die Gebiete mit eigener Stufe, sonst eine leere Liste. Siehe
  * docs/konfiguration.md.
  */
 record Konfiguration(
@@ -35,7 +36,8 @@ record Konfiguration(
         ClientJar clientJar,
         boolean kompakt,
         Karte karte,
-        boolean nexo) {
+        boolean nexo,
+        boolean gebiete) {
 
     /** Ohne Abschnitt karte, für Tests und alte Aufrufe. */
     Konfiguration(Path renderer, Path welt, Path kacheln, List<Path> assets, List<Path> daten, boolean grafikkarte,
@@ -51,6 +53,14 @@ record Konfiguration(
             ClientJar clientJar, boolean kompakt, Karte karte) {
         this(renderer, welt, kacheln, assets, daten, grafikkarte, threads, vollThreads, updateMinuten, baeume, download,
                 webserver, clientJar, kompakt, karte, false);
+    }
+
+    /** Mit den Gebieten an jedem Lauf, für Tests und alte Aufrufe. */
+    Konfiguration(Path renderer, Path welt, Path kacheln, List<Path> assets, List<Path> daten, boolean grafikkarte,
+            int threads, int vollThreads, int updateMinuten, List<Baum> baeume, Download download, Webserver webserver,
+            ClientJar clientJar, boolean kompakt, Karte karte, boolean nexo) {
+        this(renderer, welt, kacheln, assets, daten, grafikkarte, threads, vollThreads, updateMinuten, baeume, download,
+                webserver, clientJar, kompakt, karte, nexo, true);
     }
 
     /**
@@ -431,13 +441,14 @@ record Konfiguration(
                 new ClientJar(c.getBoolean("renderer.download-client-jar"), c.getString("renderer.client-version", "").strip()),
                 c.getBoolean("renderer.compact"),
                 new Karte(kartenname, urls.get(0), urls.get(1)),
-                c.getBoolean("renderer.nexo"));
+                c.getBoolean("renderer.nexo"),
+                c.getBoolean("renderer.quality-areas", true));
     }
 
     /** Dieselbe Konfiguration mit diesem Binär. */
     Konfiguration mitRenderer(Path binaer) {
         return new Konfiguration(binaer, welt, kacheln, assets, daten, grafikkarte, threads, vollThreads, updateMinuten,
-                baeume, download, webserver, clientJar, kompakt, karte, nexo);
+                baeume, download, webserver, clientJar, kompakt, karte, nexo, gebiete);
     }
 
     /**

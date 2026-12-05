@@ -38,6 +38,10 @@ renderer:
   # Veraltet, gilt weiter: true heisst für einen neuen Baum ohne quality
   # maximal_compact. Einen bestehenden packt /heroicmap compact nach.
   compact: false
+  # Andere Plugins können Gebieten eine eigene Stufe geben, etwa Städten;
+  # deren Kacheln packen dann mindestens so genau. false schaltet das ab:
+  # Das erste Update danach zeichnet die Kacheln dieser Gebiete einmal neu.
+  quality-areas: true
 
 # Die Weltwurzel mit level.dat; leer: die Hauptwelt des Servers.
 world: ""

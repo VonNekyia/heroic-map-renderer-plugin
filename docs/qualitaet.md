@@ -1,10 +1,11 @@
 ---
 title: Qualität je Gebiet
-description: Wie das Plugin aus Regionen der API mit einer Stufe der Qualität die Datei der Gebiete für den Renderer baut, was darin steht, warum sie zugleich das Gedächtnis über einen Neustart ist, wann ein Gebiet wegfällt und was der Status zeigt.
+description: Wie das Plugin aus Regionen der API mit einer Stufe der Qualität die Datei der Gebiete für den Renderer baut, was darin steht, warum sie zugleich das Gedächtnis über einen Neustart ist, wann ein Gebiet wegfällt, welcher Lauf sie mit --quality-areas bekommt, was renderer.quality-areas abschaltet und was der Status zeigt.
 code:
   - src/main/java/com/nekyia/heroicmap/Gebiete.java
   - src/main/java/com/nekyia/heroicmap/EbenenApi.java
   - src/main/java/com/nekyia/heroicmap/HeroicMapPlugin.java
+  - src/main/java/com/nekyia/heroicmap/Laeufe.java
   - api/src/main/java/com/nekyia/heroicmap/api/Quality.java
   - api/src/main/java/com/nekyia/heroicmap/api/MapObject.java
   - src/test/java/com/nekyia/heroicmap/GebieteTest.java
@@ -20,10 +21,10 @@ nicht selbst aus. Entschieden in
 Renderer in
 [#421](https://github.com/VonNekyia/heroic-map-renderer/issues/421).
 
-**Stand:** Mit dieser Fassung entsteht die Datei, und der Status nennt sie.
-Der Renderer bekommt sie noch nicht; den Schalter dafür gibt das Plugin
-erst mit einem Renderer, der ihn kennt. Bis dahin ändert eine Stufe an der
-Karte nichts.
+**Stand:** Seit 0.23.0 entsteht die Datei, und der Status nennt sie. Seit
+0.24.0 bekommt sie der Renderer an jedem vollen Lauf und jedem Update,
+siehe „Was ein Lauf bekommt“. Wie er danach packt, steht in seiner Doku,
+[Gebiete mit eigener Stufe](https://github.com/VonNekyia/heroic-map-renderer/blob/master/docs/benutzung/gebiete.md).
 
 ## Stufen
 
@@ -106,7 +107,53 @@ der Ebenen, `Gebiete.pruefe`.
 - **Beim Stoppen** prüft das Plugin nicht. Paper schaltet die anderen
   Plugins vorher ab, und ein langes Stoppen liesse sonst die Frist ablaufen.
 - **Von Hand:** Wer die Gebiete eines Plugins loswerden will, das seine
-  Ebene nicht mehr anlegt, löscht die Datei bei gestopptem Server.
+  Ebene nicht mehr anlegt, ersetzt bei gestopptem Server den Inhalt der
+  Datei durch `{"v":1,"areas":[]}`. Löschen reicht nicht immer: Trägt
+  danach keine Region mehr eine Stufe, entsteht keine Datei, kein Lauf
+  bekommt den Schalter, und der Baum behält die gemerkten Gebiete.
+
+## Was ein Lauf bekommt
+
+Das Plugin gibt die Datei mit `--quality-areas <datei>` an den Renderer
+(`Laeufe.plane`, `Gebiete.fuerLauf`). Entschieden in
+[0021](entscheidungen/0021-gebiete-an-jedem-lauf.md).
+
+| Lauf | Schalter |
+|---|---|
+| voller Lauf, Update von Hand und im Takt, die Datei ist da | `--quality-areas` mit `qualitaet/gebiete.json` |
+| dieselben, es gibt keine Datei | keiner; der Renderer rechnet dann nichts dafür |
+| dieselben mit `renderer.quality-areas: false` | `--quality-areas` mit `qualitaet/keine-gebiete.json`, einer leeren Liste |
+| ein fortgesetzter voller Lauf, also `render` nach einem Abbruch | keiner; es gelten die Gebiete des abgebrochenen Laufs |
+| ein fortgesetztes Update | wie ein Update |
+| `/heroicmap compact`, `/heroicmap repack`, Boden, Banner, Webserver | nie; der Renderer lehnt den Schalter dort ab |
+
+- **Vor jedem Lauf** bringt das Plugin die Datei auf den Stand der Ebenen,
+  auch vor `/heroicmap render` und `update`, nicht nur jede Sekunde.
+- **Ändern sich die Gebiete,** reicht ein Update: Es zeichnet die Kacheln,
+  deren Stufe sich ändert. So auch das erste Update nach dem Wechsel auf
+  0.24.0: Es zeichnet die Kacheln in den Gebieten einmal neu, und Spieler
+  mit dem Mod laden diese Kacheln neu.
+- **Auch wenn niemand baut:** Ein Baum ruht im Takt nicht, solange die
+  Datei, die sein nächster Lauf bekäme, jünger ist als der Beginn seines
+  letzten fertigen Laufs, siehe [Läufe](laeufe.md), „Zeitplan“. Das Plugin
+  schreibt die Datei nur bei anderem Inhalt; ihre Zeit ändert sich also
+  nur mit den Gebieten.
+- **Ein fortgesetzter voller Lauf bekommt den Schalter nicht.** Nennt die
+  Datei inzwischen andere Gebiete als beim Abbruch, setzte der Renderer
+  nicht fort und zeichnete von vorn. Ohne den Schalter gelten die Gebiete
+  des abgebrochenen Laufs; das nächste Update setzt die neue Datei um. Ein
+  fortgesetztes Update bekommt den Schalter.
+- **`renderer.quality-areas: false`** schaltet die Gebiete ab. Das Plugin
+  schreibt dann neben die Datei `keine-gebiete.json` mit leerer Liste und
+  gibt diese; ohne den Schalter gälten die Gebiete weiter, die der Baum
+  sich gemerkt hat. Das erste Update danach zeichnet die Kacheln der
+  früheren Gebiete einmal neu, und Spieler mit dem Mod laden sie neu. Die
+  Datei der Gebiete schreibt das Plugin weiter; sie bleibt das Gedächtnis.
+  Der Schlüssel gilt nach einem Neustart.
+- **Ist die Datei kaputt,** bricht der Renderer ab, bevor er etwas
+  schreibt; der Fehler steht im Status. Fehlt sie, weil jemand sie bei
+  laufendem Server löschte, bekommt der Lauf keinen Schalter, und es
+  gelten die gemerkten Gebiete.
 
 ## Status
 
@@ -120,4 +167,9 @@ Gebiete: 3 aus anderes:zonen (good, maximal); 212 aus meinplugin:regionen (good)
 ```
 
 Ohne Gebiete fehlt die Zeile. Ist die Datei zu gross, hängt daran
-`; neue gelten nicht, die Datei wäre grösser als 64 MiB`.
+`; neue gelten nicht, die Datei wäre grösser als 64 MiB`. Mit
+`renderer.quality-areas: false` steht dort immer:
+
+```
+Gebiete: aus, renderer.quality-areas ist false
+```
