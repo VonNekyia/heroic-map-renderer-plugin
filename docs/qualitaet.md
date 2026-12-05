@@ -125,6 +125,7 @@ Das Plugin gibt die Datei mit `--quality-areas <datei>` an den Renderer
 | dieselben mit `renderer.quality-areas: false` | `--quality-areas` mit `qualitaet/keine-gebiete.json`, einer leeren Liste |
 | ein fortgesetzter voller Lauf, also `render` nach einem Abbruch | keiner; es gelten die Gebiete des abgebrochenen Laufs |
 | ein fortgesetztes Update | wie ein Update |
+| die Schätzung aus `/heroicmap setup` | keiner; der Renderer schätzt ohne Gebiete, siehe [Einrichten](einrichten.md), „Schätzen“ |
 | `/heroicmap compact`, `/heroicmap repack`, Boden, Banner, Webserver | nie; der Renderer lehnt den Schalter dort ab |
 
 - **Vor jedem Lauf** bringt das Plugin die Datei auf den Stand der Ebenen,

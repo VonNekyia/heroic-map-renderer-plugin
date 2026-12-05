@@ -192,7 +192,8 @@ Plugin das seiner Plattform aus, siehe [Konfiguration](konfiguration.md),
   seinem Satz: nichts zu tun, nur ein voller Lauf, ein abgebrochener Lauf,
   seit dem Start kein fertiger Lauf, auch nach einem Nachverdichten und
   einem Update mit Fehler; ein Baum, der ohnehin einen vollen Lauf
-  braucht, auch wenn danach ein Nachverdichten lief; die Antwort des
+  braucht, auch wenn danach ein Nachverdichten oder eine Schätzung lief;
+  die Antwort des
   Befehls; der Ausgang „umgepackt“, der das Manifest neu lesen lässt, aber
   nicht als Stand zählt.
 - **`NexoTest`:** ein eigenes kleines Pack im Format von Nexo, ein Zustand
@@ -207,8 +208,9 @@ Plugin das seiner Plattform aus, siehe [Konfiguration](konfiguration.md),
   versucht.
 - **`LaeufeTest`, Gebiete:** `--quality-areas` mit der Datei an vollem
   Lauf, Update von Hand und im Takt und am fortgesetzten Update, nicht am
-  fortgesetzten vollen Lauf, nie an Boden, Nachverdichten und Umpacken,
-  ohne Datei an keinem; eine neuere Datei weckt den ruhenden Baum, auch
+  fortgesetzten vollen Lauf, nie an Boden, Nachverdichten, Umpacken und
+  der Schätzung, ohne Datei an keinem; eine neuere Datei weckt den
+  ruhenden Baum, auch
   1 s vor dem Beginn des letzten Laufs, eine ältere nicht; es zählt die
   Datei, die der Lauf bekommt; eine ohne lesbare Zeit zählt als neu.
 - **`LaeufeTest`, Nexo:** das Pack als letztes `--assets` im Befehl des
@@ -311,6 +313,22 @@ Plugin das seiner Plattform aus, siehe [Konfiguration](konfiguration.md),
   und nennt die Zeilen für die Hand; die Datei wird nur geschrieben, wenn
   die Konfiguration gültig bleibt; die Vorlage aus dem Jar bleibt nach
   jedem Wunsch gültig für `Konfiguration.aus`.
+  Dazu die Zustimmung zu den Texturen, das Aussehen des ersten Baums mit
+  und ohne die Zeile `cinematic`, und mehrere Wünsche, die zusammen gelten
+  oder gar nicht.
+- **`EinrichtungTest`:** die geführte Einrichtung ohne Dialog: welche
+  Schritte anstehen; die Wahl beginnt beim Stand der Datei und nie mit der
+  Zustimmung; Titel, Eingaben und Knöpfe jeder Seite; was aus den Antworten
+  wird; der Port mit jedem Grund und dem Vorschlag; die Wünsche an den
+  Setzer, auch „von oben und Mod an“ als eine Karte mit scale 4; die
+  Zusammenfassung an der Vorlage aus dem Jar, ohne Änderung und abgelehnt;
+  nie zwei Karten im selben Ordner; „Als Nächstes“; der Satz der Schätzung
+  in jeder Form, mit Gebieten samt dem Hinweis, dass sie nicht zählen.
+  Den Dialog von Paper selbst prüft kein Test, siehe
+  [Einrichten](einrichten.md), „Am Client geprüft“.
+- **`LaeufeTest`, Schätzen:** eine Schätzung läuft eingereiht wie ein Lauf,
+  gibt die Zeile `estimate` und den Ausgang „geschätzt“, ruft keine Hooks
+  und zählt nicht als fertiger Lauf; scheitert sie, kommt nur der Ausgang.
 - **`KnoepfeTest`:** Label und Grenzen der Knöpfe, Anhängen, Zustand je
   Spieler und Objekt, vier je Objekt in der Reihenfolge des Anhängens,
   Anhang und Zustand zusammen, Löschen.
