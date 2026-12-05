@@ -37,6 +37,7 @@ Die Statistik über bStats hat hier keinen Schlüssel; sie schaltet
 | `renderer.client-version` | leer: die zur Welt | `--client-version` | die Version des Client-Jars, etwa `"26.2"` |
 | `renderer.quality` | leer: jeder Baum packt, wie er ist | `--quality` bei vollen Läufen | die Stufe für alle Bäume, `minimal`, `small`, `good`, `maximal_compact` oder `maximal`, siehe „Stufe“ |
 | `renderer.compact` | `false` | `--compact` bei vollen Läufen | veraltet, gilt weiter: für einen neuen Baum ohne Stufe `maximal_compact`; einen bestehenden packt `/heroicmap compact` nach, siehe [Läufe](laeufe.md), „Kompakt“ |
+| `renderer.quality-areas` | `true` | `--quality-areas` bei vollen Läufen und Updates | Gebiete mit eigener Stufe aus anderen Plugins, etwa Städte, packen mindestens so genau; `false` gibt jedem Lauf eine leere Liste, siehe [Qualität je Gebiet](qualitaet.md), „Was ein Lauf bekommt“ |
 | `world` | leer: die Hauptwelt | `--world` | die Weltwurzel mit `level.dat` |
 | `tiles` | `plugins/HeroicMap/tiles` | `--tiles` | die Wurzel der Kachelbäume |
 | `karte.name` | leer | – | der Name dieses Servers für den Ordner im Mod, etwa `main`; nur, wenn der Proxy keinen meldet, siehe [Mehrere Server](mehrere-server.md), „Name vom Proxy“ |
@@ -274,7 +275,8 @@ Jeder Eintrag unter `trees` ist ein Kachelbaum, siehe
 `quality` sagt, wie genau ein Baum packt. Was hinter jeder Stufe steckt,
 steht im Renderer,
 [map.json, „Die Stufe“](https://github.com/VonNekyia/heroic-map-renderer/blob/master/docs/benutzung/map-json.md#die-stufe);
-entschieden in [0019](entscheidungen/0019-stufe-nur-an-vollen-laeufen.md).
+entschieden in [0019](entscheidungen/0019-stufe-nur-an-vollen-laeufen.md)
+und [0020](entscheidungen/0020-umpacken-ohne-welt.md).
 
 | Stufe | Was sie packt |
 |---|---|
@@ -286,13 +288,14 @@ entschieden in [0019](entscheidungen/0019-stufe-nur-an-vollen-laeufen.md).
   unter `trees` nur für ihn; die eigene geht vor.
 - **Leer,** die Vorgabe: Jeder Baum packt, wie er ist. Ein neuer packt
   `good`, die Vorgabe des Renderers. Ein Baum von vor Renderer 0.22.0
-  bleibt verlustfrei, bis der Betreiber eine Stufe einträgt und voll
-  rendert.
-- **Gilt mit dem nächsten vollen Lauf:** `/heroicmap render <ordner>`
-  zeichnet einen Baum, der anders packt, ganz neu. Updates packen weiter,
-  wie der Baum packt, die Karte bleibt aktuell. Bis dahin sagen
-  `/heroicmap status` und die Ampel der Karte, dass Baum und Config
-  abweichen, siehe [Läufe](laeufe.md), „Stufe“.
+  bleibt verlustfrei, bis der Betreiber eine Stufe einträgt und umstellt.
+- **Gilt erst nach dem Umstellen:** Von `maximal` und `maximal_compact`
+  aus stellt `/heroicmap repack <ordner>` um, ohne die Welt neu zu
+  zeichnen. Von `good`, `small` und `minimal` aus bleibt
+  `/heroicmap render <ordner>`, das jede Kachel neu zeichnet. Updates
+  packen bis dahin weiter, wie der Baum packt, die Karte bleibt aktuell.
+  `/heroicmap status` und die Ampel der Karte nennen den Befehl, siehe
+  [Läufe](laeufe.md), „Umpacken“.
 - **Ein Baum zum Download,** dessen Stufe wechselt: Jeder Spieler mit dem
   Mod lädt die Karte danach einmal ganz neu, bei jedem Wechsel. Der Status
   sagt es in derselben Zeile wie den Befehl.
@@ -310,8 +313,8 @@ Ein Baum mit `good`, `small` oder `minimal` verträgt kein Plugin vor
 0.24.0: Dessen Renderer kennt die Stufe nicht, packt bei seinem ersten
 Update verlustfrei und streicht sie aus `map.json`. Zurück im neuen Plugin
 gilt der Baum als `maximal`. Steht `quality` in der Config, sagt der Status
-das; `/heroicmap render <ordner>` stellt die Stufe wieder her und zeichnet
-dabei jede Kachel neu. Steht keine Stufe in der Config, merkt das Plugin
+das; `/heroicmap repack <ordner>` stellt die Stufe wieder her, ohne die
+Welt neu zu zeichnen. Steht keine Stufe in der Config, merkt das Plugin
 nichts, und der Baum packt verlustfrei weiter, nur grösser. Das trifft
 auch, wer nichts eingestellt hat: Mit Renderer 0.22.0 packt jeder neue Baum
 `good`.

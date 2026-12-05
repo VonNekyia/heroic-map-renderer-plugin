@@ -31,12 +31,18 @@ renderer:
   # maximal. good, small und minimal legen ähnliche Farben zusammen und
   # sparen Platz; maximal_compact und maximal behalten jeden Pixel. Leer:
   # Jeder Baum packt, wie er ist, ein neuer packt good. Eine andere Stufe
-  # nimmt ein bestehender Baum erst mit /heroicmap render, das zeichnet ihn
-  # ganz neu. Je Baum: quality unter trees.
+  # nimmt ein bestehender Baum erst mit /heroicmap repack; von good, small
+  # und minimal aus nur mit /heroicmap render, das zeichnet ihn ganz neu.
+  # Je Baum: quality unter trees.
   quality: ""
   # Veraltet, gilt weiter: true heisst für einen neuen Baum ohne quality
   # maximal_compact. Einen bestehenden packt /heroicmap compact nach.
   compact: false
+  # Andere Plugins können Gebieten eine eigene Stufe geben, etwa Städten;
+  # deren Kacheln packen dann mindestens so genau. false schaltet das ab:
+  # Das erste Update danach zeichnet die Kacheln neu, deren Gebiet genauer
+  # packte als der Baum.
+  quality-areas: true
 
 # Die Weltwurzel mit level.dat; leer: die Hauptwelt des Servers.
 world: ""

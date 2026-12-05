@@ -13,6 +13,10 @@ code:
 
 # 0019: Die Stufe nennt nur ein voller Lauf
 
+Teilweise abgelöst durch [0020](0020-umpacken-ohne-welt.md): Von `maximal`
+und `maximal_compact` aus stellt auch `/heroicmap repack` um; Updates
+nennen die Stufe weiter nie.
+
 ## Anlass
 
 Seit Renderer 0.22.0 packt ein Baum mit einer von fünf Stufen, `minimal`,

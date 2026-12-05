@@ -246,8 +246,11 @@ class EinrichtungTest {
         assertEquals("/heroicmap render 2x1-se", Einrichtung.befehl(Ampeln.karte("2x1-se", tmp.resolve("fehlt"), null).satz()));
         assertEquals("/heroicmap render top-north-s-flat",
                 Einrichtung.befehl("braucht einen vollen Lauf, neuer Renderer: /heroicmap render top-north-s-flat"));
-        assertEquals("/heroicmap render top-north-s", Einrichtung.befehl(Laeufe.abweichung(
-                new Konfiguration.Baum("top-north", "s", 4, false, true, true, false, null, "good"), "maximal")), "die Abweichung der Stufe");
+        var gut = new Konfiguration.Baum("top-north", "s", 4, false, true, true, false, null, "good");
+        assertEquals("/heroicmap repack top-north-s", Einrichtung.befehl(Laeufe.umstellen(gut, "maximal", null, false).satz()),
+                "die Abweichung der Stufe, von maximal aus");
+        assertEquals("/heroicmap render top-north-s", Einrichtung.befehl(Laeufe.umstellen(gut, "small", null, false).satz()),
+                "die Abweichung der Stufe, sonst");
         assertEquals("/heroicmap update", Einrichtung.befehl(Ampeln.updates(0).satz()), "das Wort dahinter ist kein Ordner");
         assertEquals("/heroicmap render", Einrichtung.befehl("2. /heroicmap render zeichnet die Karten."));
         assertEquals("/heroicmap setup", Einrichtung.befehl("3. /heroicmap setup zeigt, ob alles grün ist."));
@@ -405,15 +408,19 @@ class EinrichtungTest {
     void die_schaetzung_als_satz() {
         String ganz = "{\"phase\":\"estimate\",\"chunks\":2398,\"finished\":1.0,\"levels\":1,\"tiles\":[300,340],\"bytes\":[3000000000,5200000000],"
                 + "\"files\":[400,450],\"s\":[1500,2400],\"existing_bytes\":0,\"free_bytes\":212000000000,\"enough\":true,\"probe_s\":3.2}";
-        assertEquals("rund 25 min bis 40 min, 3,0 GB bis 5,2 GB, der Platz reicht", Einrichtung.schaetzung(ganz));
-        assertEquals("rund 25 min bis 40 min, 3,0 GB bis 5,2 GB, der Platz reicht nicht", Einrichtung.schaetzung(ganz.replace("\"enough\":true", "\"enough\":false")));
-        assertEquals("rund 25 min bis 40 min, 3,0 GB bis 5,2 GB", Einrichtung.schaetzung(ganz.replace("\"enough\":true", "\"enough\":null")));
+        assertEquals("rund 25 min bis 40 min, 3,0 GB bis 5,2 GB, der Platz reicht", Einrichtung.schaetzung(ganz, false));
+        assertEquals("rund 25 min bis 40 min, 3,0 GB bis 5,2 GB, der Platz reicht nicht", Einrichtung.schaetzung(ganz.replace("\"enough\":true", "\"enough\":false"), false));
+        assertEquals("rund 25 min bis 40 min, 3,0 GB bis 5,2 GB", Einrichtung.schaetzung(ganz.replace("\"enough\":true", "\"enough\":null"), false));
         assertEquals("rund 1 min, 12 MB bis 950 MB, der Platz reicht",
-                Einrichtung.schaetzung(ganz.replace("[1500,2400]", "[4,40]").replace("[3000000000,5200000000]", "[12000000,950000000]")));
-        assertEquals("rund 59 min bis 2 h 5 min, 3,0 GB bis 5,2 GB, der Platz reicht", Einrichtung.schaetzung(ganz.replace("[1500,2400]", "[3540,7500]")));
+                Einrichtung.schaetzung(ganz.replace("[1500,2400]", "[4,40]").replace("[3000000000,5200000000]", "[12000000,950000000]"), false));
+        assertEquals("rund 59 min bis 2 h 5 min, 3,0 GB bis 5,2 GB, der Platz reicht", Einrichtung.schaetzung(ganz.replace("[1500,2400]", "[3540,7500]"), false));
         assertEquals("rund 300 bis 340 Kacheln; Dauer und Platz liessen sich nicht schätzen",
-                Einrichtung.schaetzung(ganz.replace("[1500,2400]", "null").replace("[3000000000,5200000000]", "null")));
-        assertEquals("Die Welt hat noch keine fertig erzeugten Chunks", Einrichtung.schaetzung("{\"phase\":\"estimate\",\"chunks\":0}"));
-        assertEquals("nicht lesbar", Einrichtung.schaetzung("kein JSON"));
+                Einrichtung.schaetzung(ganz.replace("[1500,2400]", "null").replace("[3000000000,5200000000]", "null"), false));
+        assertEquals("Die Welt hat noch keine fertig erzeugten Chunks", Einrichtung.schaetzung("{\"phase\":\"estimate\",\"chunks\":0}", false));
+        assertEquals("nicht lesbar", Einrichtung.schaetzung("kein JSON", false));
+        assertEquals("rund 25 min bis 40 min, 3,0 GB bis 5,2 GB, der Platz reicht; ohne die Gebiete mit eigener Stufe, wo sie genauer packen, braucht die Karte mehr Platz",
+                Einrichtung.schaetzung(ganz, true));
+        assertEquals("Die Welt hat noch keine fertig erzeugten Chunks", Einrichtung.schaetzung("{\"phase\":\"estimate\",\"chunks\":0}", true),
+                "ohne Schätzung kein Satz zu den Gebieten");
     }
 }

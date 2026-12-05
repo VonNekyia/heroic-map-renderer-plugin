@@ -1,6 +1,6 @@
 ---
 title: Läufe
-description: Wie das Plugin den Renderer als Kindprozess startet, mit Befehlen, dem Zeitplan der Updates und dem Leerlauf, in dem der Takt ruhende Bäume auslässt, einem Lauf zur Zeit und einem Thread. Dazu die Ausgabe im Log, Abbruch und Stoppen des Servers, das Fortsetzen nach einem Abbruch, kompakt packen und Nachverdichten mit /heroicmap compact, der Boden ohne Laub mit einem --heights je Baum, die Sprites der Banner mit --banners und verwaiste Prozesse.
+description: Wie das Plugin den Renderer als Kindprozess startet, mit Befehlen, dem Zeitplan der Updates und dem Leerlauf, in dem der Takt ruhende Bäume auslässt, einem Lauf zur Zeit und einem Thread. Dazu die Ausgabe im Log, Abbruch und Stoppen des Servers, das Fortsetzen nach einem Abbruch, kompakt packen und Nachverdichten mit /heroicmap compact, das Umpacken auf eine andere Stufe mit /heroicmap repack, der Boden ohne Laub mit einem --heights je Baum, die Sprites der Banner mit --banners und verwaiste Prozesse.
 code:
   - src/main/java/com/nekyia/heroicmap/Laeufe.java
   - src/main/java/com/nekyia/heroicmap/Banner.java
@@ -28,6 +28,7 @@ ist die Entscheidung des Maintainers in heroic-map-renderer#153.
 | `render [ordner]` | voller Lauf über alle Bäume, mit dem Ordner eines Baums nur über ihn, etwa `render top-north-s-flat`; Tab ergänzt die Ordner aus `config.yml`; setzt einen abgebrochenen fort |
 | `update` | Update über alle Bäume, `--update` |
 | `compact` | Nachverdichten über alle Bäume mit `maximal` nach `maximal_compact`, `--compact-tree`, siehe „Kompakt“ |
+| `repack [ordner]` | bringt jeden Baum, der anders packt, als `config.yml` will, ohne die Welt auf deren Stufe, `--repack`; mit dem Ordner nur diesen Baum; Tab ergänzt die Ordner; setzt ein abgebrochenes Umpacken fort, siehe „Umpacken“ |
 | `status` | was läuft, seit wann, mit PID und letzter Zeile; dazu je Baum Dauer und Ausgang des letzten Aufrufs, siehe „Status“ |
 | `setup` | die geführte Einrichtung als Dialog im Spiel, nur für Spieler, siehe [Einrichten](einrichten.md) |
 | `check` | die Ampeln: je Punkt, an dem die Karte hängen kann, eine Zeile mit Farbe und Grund, auch ohne Renderer, siehe [Ampeln](ampeln.md) |
@@ -134,6 +135,10 @@ gemessen in [Takt neben dem Autosave](messungen/2026-11-05-takt-neben-dem-autosa
     Ablagen, `region/` vor 26.1 und `dimensions/minecraft/overworld/region/`
     ab 26.1. Ist `world` eine Dimension, `dimensions/<ns>/<name>`, zählt ihr
     `region/`. Gibt es keinen dieser Ordner, ruht der Baum nie.
+  - Die Datei der Gebiete, die sein nächster Lauf bekäme, hat keine Zeit
+    ab diesem Beginn weniger 2 s. So setzt ein Update andere Gebiete um,
+    auch wenn niemand baut, siehe [Qualität je Gebiet](qualitaet.md), „Was
+    ein Lauf bekommt“. Ohne Datei zählt das nicht.
   - Neben `stand.bin` liegt nichts, was ein abgebrochener Lauf liegen
     lässt: `gebiet-offen.bin`, `stand-neu.bin`, `stand-neu-liegen.bin`. Mit
     `download: true` gibt es dazu ein `manifest` und keine Marke
@@ -168,6 +173,9 @@ gemessen in [Takt neben dem Autosave](messungen/2026-11-05-takt-neben-dem-autosa
 - **Manifest:** Ein Baum mit `download: true` bekommt bei jedem Lauf
   `--manifest`, voll wie Update. Ein Lauf ohne den Schalter entfernte das
   Manifest, siehe [Download](download.md), „Manifest“.
+- **Gebiete:** Volle Läufe und Updates bekommen `--quality-areas` mit der
+  Datei der Gebiete, wenn es sie gibt, ein fortgesetzter voller Lauf
+  nicht. Siehe [Qualität je Gebiet](qualitaet.md), „Was ein Lauf bekommt“.
 - **Hinter dem Server:** immer `--low-priority` (heroic-map-renderer#148);
   `--threads` bei Updates mit `renderer.threads`, Vorgabe 1, bei vollen
   Läufen und beim Nachverdichten mit `renderer.full-run-threads`, Vorgabe
@@ -266,7 +274,8 @@ Packung: 2x1-se good; top-north-s maximal_compact
 ```
 
 Die Zeile `Packung` nennt je Baum mit lesbarer `map.json` seine Stufe,
-siehe „Stufe“.
+siehe „Stufe“. Weicht sie von `config.yml` ab oder ist ein Umpacken nicht
+fertig, steht dahinter der Befehl, siehe „Umpacken“.
 
 Während eines Laufs steht in der ersten Zeile die letzte Meldung des
 Fortschritts, etwa:
@@ -357,8 +366,9 @@ zählt als nicht abgebrochen.
 
 Ein Baum packt mit einer von fünf Stufen und merkt sie sich in `map.json`.
 Was der Betreiber einstellt, steht in [Konfiguration](konfiguration.md),
-„Stufe“; warum nur volle Läufe sie nennen, in
-[0019](entscheidungen/0019-stufe-nur-an-vollen-laeufen.md).
+„Stufe“; warum Updates sie nie nennen, in
+[0019](entscheidungen/0019-stufe-nur-an-vollen-laeufen.md), das Umstellen
+ohne Welt in [0020](entscheidungen/0020-umpacken-ohne-welt.md).
 
 | Lauf | Schalter |
 |---|---|
@@ -366,6 +376,7 @@ Was der Betreiber einstellt, steht in [Konfiguration](konfiguration.md),
 | voller Lauf, keine Stufe, `renderer.compact: true` | `--compact`, wie vor den Stufen |
 | voller Lauf, keine Stufe | keiner |
 | Update, Takt, `/heroicmap compact` | nie `--quality` |
+| `/heroicmap repack` | `--repack <ordner> --quality <stufe>`, siehe „Umpacken“ |
 
 - **Nie beide Schalter:** Der Renderer lehnt `--compact` neben `--quality`
   ab. Steht für einen Baum eine Stufe da, gewinnt sie.
@@ -373,19 +384,22 @@ Was der Betreiber einstellt, steht in [Konfiguration](konfiguration.md),
   (`Laeufe.stufe`), wie der Renderer: `quality`, sonst mit
   `"compact": true` `maximal_compact`, sonst `maximal`. Ohne lesbare
   `map.json` ist es ein neuer Baum.
-- **Baum und Config weichen ab** (`Laeufe.abweichung`): Updates laufen
+- **Baum und Config weichen ab** (`Laeufe.umstellen`): Updates laufen
   weiter und packen wie der Baum; sie tragen den Schalter nie und brechen
   darum nie an der Stufe ab. Der Status sagt in der Zeile `Packung`, was zu
-  tun ist:
+  tun ist, von `maximal` und `maximal_compact` aus mit `repack`, sonst mit
+  `render`:
 
   ```
-  Packung: 2x1-se maximal, config will good: /heroicmap render 2x1-se stellt um und zeichnet jede Kachel neu
+  Packung: 2x1-se maximal, config will good: /heroicmap repack 2x1-se stellt um, ohne die Welt neu zu zeichnen
+  Packung: 2x1-se good, config will small: /heroicmap render 2x1-se stellt um und zeichnet jede Kachel neu
   ```
 
   Bei einem Baum zum Download steht in derselben Zeile dahinter: „; danach
   lädt jeder Spieler mit dem Mod die Karte einmal ganz neu“. Die Ampel der
-  Karte ist so lange gelb, siehe [Ampeln](ampeln.md), „Die Ampeln“.
-- **Der volle Lauf beendet es.** Der Renderer zeichnet jede Kachel neu,
+  Karte ist so lange gelb, siehe [Ampeln](ampeln.md), „Die Ampeln“. Welcher
+  Weg wann gilt, steht unter „Umpacken“.
+- **Ein voller Lauf beendet es immer.** Der Renderer zeichnet jede Kachel neu,
   auch statt fortzusetzen, und schreibt die Stufe vor der ersten Kachel
   nach `map.json`; bricht dieser Lauf ab, setzt der nächste darum normal
   fort. Das Plugin startet ihn nicht von selbst.
@@ -413,7 +427,9 @@ Für Plugin und CLI gelten dieselben Optionen, entschieden vom Maintainer am
 ### Nachverdichten
 
 `/heroicmap compact` packt jeden Baum mit `map.json` kompakt nach, mit
-`--compact-tree <ordner>`, ohne Welt und Assets. Wie der Renderer das tut,
+`--compact-tree <ordner>`, ohne Welt und Assets. Seit Renderer 0.23.0 ist
+das `--repack` mit dem Ziel `maximal_compact`, siehe „Umpacken“; der Befehl
+braucht dafür keine Stufe in `config.yml`. Wie der Renderer das tut,
 steht in seiner Doku,
 [Kacheln exportieren, „Nachverdichten“](https://github.com/VonNekyia/heroic-map-renderer/blob/master/docs/benutzung/kacheln.md#nachverdichten),
 und in seiner Entscheidung 0093.
@@ -449,7 +465,7 @@ und in seiner Entscheidung 0093.
   Update baut die Eltern und legt die Hashes ab.
 - **Fortschritt:** `--compact-tree` meldet keinen Fortschritt als JSON. Nach
   jeder Stufe schreibt er eine Zeile wie `Zoom 10:     2304 neu, 0 schon
-  kompakt, 0 übergangen, 0 nicht lesbar`; die letzte steht im Status. Die
+  so, 0 übergangen, 0 nicht lesbar`; die letzte steht im Status. Die
   Basis kommt zuerst und ist die grösste Stufe. Mit `relief` steht vor den
   Stufen von `relief/` und `relief/rest/` je eine Zeile `Schicht:` mit dem
   Pfad; die Zeile `Verdichtet:` am Ende zählt alle drei Ordner zusammen.
@@ -460,6 +476,124 @@ und in seiner Entscheidung 0093.
 - **Für den Download:** Jede Kachel bekommt neue Bytes und ein neues ETag.
   Der Mod sieht danach den ganzen Baum als geändert, siehe
   [Download](download.md), „Manifest“.
+
+## Umpacken
+
+`/heroicmap repack [ordner]` bringt einen Baum ohne die Welt auf die Stufe
+aus `config.yml`, mit `--repack <ordner> --quality <stufe>`. Danach gleicht
+der Baum einem vollen Lauf mit dieser Stufe. Wie der Renderer das tut, steht
+in seiner Doku,
+[Umpacken](https://github.com/VonNekyia/heroic-map-renderer/blob/master/docs/benutzung/umpacken.md);
+entschieden in [0020](entscheidungen/0020-umpacken-ohne-welt.md).
+
+### Welcher Weg
+
+`Laeufe.umstellen` entscheidet je Baum, für die Zeile `Packung`, die Ampel
+und den Befehl gleich. Die erste Regel, die passt, gilt:
+
+1. **Der Baum braucht ohnehin einen vollen Lauf:** `render`. Endete sein
+   letzter Aufruf seit dem Start des Servers mit „erst /heroicmap render
+   <ordner>“, etwa „neuer Renderer“ bei einem Baum mit Relief nach einem
+   neuen Plugin, stellt der volle Lauf die Stufe gleich mit um. `repack`
+   davor packte jede Kachel um, die er danach neu zeichnet.
+2. **`repack-offen.json` liegt im Baum:** Ein Umpacken ist nicht fertig.
+   `repack` setzt es fort, wenn `config.yml` das Ziel der Datei nennt oder
+   keine Stufe. Will sie eine andere, bleibt nur `render`: Der Renderer
+   setzt nur mit demselben Ziel fort. Ist die Datei nicht lesbar, nennt die
+   Zeile `repack`, und was dann gilt, sagt der Renderer.
+3. **Der Baum packt `maximal` oder `maximal_compact`** und `config.yml`
+   will eine andere Stufe: `repack`.
+4. **Der Baum packt `good`, `small` oder `minimal`** und `config.yml` will
+   eine andere Stufe: `render`. Die Pixel vor dem Zusammenlegen hat der
+   Baum nicht mehr.
+
+Passt keine, ist nichts zu tun.
+
+- **Nach einem Neustart** weiss das Plugin von Regel 1 nichts mehr; die
+  Zeile `Packung` nennt so lange `repack`. Der Befehl packt einen Baum
+  darum erst um, wenn seit dem Start ein Update oder voller Lauf an ihm
+  fertig wurde, und sagt sonst, was fehlt, siehe „Was `repack` auslässt“.
+  Ein Update ohne Änderung kostet wenig und sagt, ob der Baum einen vollen
+  Lauf braucht. Sonst packte `repack` gleich nach dem Einspielen eines
+  neuen Plugins einen Baum um, den der volle Lauf danach neu zeichnet, und
+  Spieler mit dem Mod lüden ihn zweimal.
+  - **Es zählt der letzte Lauf, der den Stand liest:** ein Update oder
+    voller Lauf, der fertig wurde. Nachverdichten, Umpacken, Boden und
+    die Schätzung aus `/heroicmap setup` lesen den Stand nicht
+    (`Laeufe.geprueft`).
+  - **Ein offenes Umpacken** setzt `repack` ohne das Update fort: Der Baum
+    war schon geprüft, und sonst müsste nach jedem Neustart erst ein
+    Update laufen.
+
+### Der Aufruf
+
+- **Schalter:** `--repack <ordner> --quality <stufe>`, `--threads` mit
+  `renderer.full-run-threads` wie ein voller Lauf, `--low-priority`; mit
+  `download: true` dazu `--manifest`, sonst entfernte der Renderer das
+  Manifest. Kein `--quality-areas`: Der Renderer packt nach den Gebieten,
+  die der Baum sich gemerkt hat.
+- **Das Ziel nennt `config.yml`,** nie der Befehl. Die Ausnahme: Liegt
+  `repack-offen.json` und `config.yml` nennt keine Stufe, kommt das Ziel
+  aus der Datei, und ist sie nicht lesbar, aus `map.json`.
+- **Eingereiht wie die Läufe:** Es läuft nie neben einem anderen Lauf, der
+  Takt fällt so lange aus. `cancel` bricht ab, der nächste `repack` setzt
+  fort.
+- **Nie von selbst:** Der Takt packt nicht um und setzt kein Umpacken fort,
+  und `repack-offen.json` weckt keinen ruhenden Baum. Umpacken ändert jede
+  Kachel; das stösst der Betreiber an.
+- **Die Antwort** nennt die Bäume mit ihrem Ziel, bei Bäumen zum Download in
+  derselben Zeile den Hinweis auf den Mod, und je ausgelassenem Baum eine
+  Zeile mit dem Grund:
+
+  ```
+  Umpacken gestartet, die Ausgabe steht im Log: top-north-s nach good. Danach lädt jeder Spieler mit dem Mod top-north-s einmal ganz neu.
+  Ausgelassen: 2x1-se: packt good, config.yml will nichts anderes
+  ```
+
+- **Dauer:** für einen grossen Baum noch nicht gemessen. Der Renderer
+  dekodiert und packt jede Kachel und baut die Pyramide neu; das Zeichnen
+  fällt weg.
+- **Fortschritt:** `--repack` meldet keinen als JSON; die letzte Zeile der
+  Ausgabe steht im Status, wie beim Nachverdichten.
+- **Ausgang:** „umgepackt“. Danach liest das Plugin das Manifest neu, wie
+  nach jedem Lauf. Für `abdeckt_bis` zählt das Umpacken nicht, denn es liest
+  die Welt nicht, siehe [Download](download.md), „Was die Kacheln
+  abdecken“.
+- **Für den Download:** Jede Kachel bekommt neue Bytes und ein neues ETag.
+  Der Mod sieht danach den ganzen Baum als geändert, siehe
+  [Download](download.md), „Manifest“.
+
+### Halb umgepackt
+
+Der Renderer legt zuerst `repack-offen.json` in den Baum und trägt dann
+das Ziel in `map.json` ein, bevor sich eine Kachel ändert. Nach einem
+Abbruch nennt `map.json` also schon das Ziel, obwohl ein Teil der Kacheln
+noch verlustfrei ist. Ohne die Datei sähe der Baum fertig aus. Das Plugin
+liest darum, ob sie liegt, und daraus `ziel` (`Laeufe.umpackenOffen`). Die
+Ampel der Karte ist so lange gelb, und der Status sagt:
+
+```
+Packung: 2x1-se good, Umpacken nicht fertig: /heroicmap repack 2x1-se setzt fort
+```
+
+- **Updates laufen in der Zeit weiter** und packen mit dem Ziel.
+- **Ein voller Lauf** räumt die Datei weg; danach trägt jede Kachel seine
+  Stufe.
+- **Schnittstelle:** Der Name `repack-offen.json` und ihr Feld `ziel`
+  gehören zu dem, was das Plugin vom Renderer liest.
+
+### Was `repack` auslässt
+
+| Baum | Satz in der Antwort |
+|---|---|
+| ohne lesbare `map.json` | `noch kein Baum zum Umpacken, erst /heroicmap render` |
+| weicht nicht ab, kein offenes Umpacken | `packt <stufe>, config.yml will nichts anderes` |
+| nur ein voller Lauf stellt um, Regeln 1, 2 und 4 | `packt <stufe>, ` und der Satz der Zeile `Packung` mit `/heroicmap render <ordner>` |
+| mit einem abgebrochenen Lauf: eine Datei aus `Laeufe.OFFEN` oder `gebiete-neu.json` | `ein Lauf ist nicht fertig, erst /heroicmap render <ordner>` nach einem vollen Lauf, sonst `… erst /heroicmap update` |
+| seit dem Start wurde an ihm kein Update und kein voller Lauf fertig, und kein Umpacken ist offen | `seit dem Start wurde noch kein Lauf fertig, erst /heroicmap update` |
+
+Was der Renderer sonst ablehnt, etwa gemerkte Gebiete ohne `stand.bin`,
+zeigt der Status als Fehler des Laufs mit der Zeile des Renderers.
 
 ## Boden ohne Laub
 

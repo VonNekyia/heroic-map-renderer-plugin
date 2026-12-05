@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -38,6 +39,9 @@ final class Gebiete {
     static final Duration FRIST = Duration.ofMinutes(10);
     /** Grösser liest der Renderer die Datei nicht. */
     static final long HOECHSTENS = 64L << 20;
+    /** Die Datei mit leerer Liste neben der der Gebiete, für Läufe mit renderer.quality-areas: false. */
+    static final String KEINE = "keine-gebiete.json";
+    private static final byte[] LEER = "{\"v\":1,\"areas\":[]}".getBytes(StandardCharsets.UTF_8);
 
     private final Path datei;
     private final long hoechstens;
@@ -217,9 +221,36 @@ final class Gebiete {
         }
     }
 
+    /**
+     * Die Datei, die ein Lauf mit --quality-areas bekommt; null, wenn es keine gibt. Mit {@code an} die der Gebiete,
+     * sonst eine mit leerer Liste daneben: Mit ihr vergisst der Baum die gemerkten. Geschrieben nur bei anderem
+     * Inhalt, denn ihre Zeit weckt ruhende Bäume. Siehe docs/qualitaet.md, „Was ein Lauf bekommt“.
+     */
+    synchronized Path fuerLauf(boolean an) {
+        if (an) {
+            return Files.exists(datei) ? datei : null;
+        }
+        Path keine = datei.resolveSibling(KEINE);
+        try {
+            if (!Files.exists(keine) || !Arrays.equals(Files.readAllBytes(keine), LEER)) {
+                Files.createDirectories(keine.getParent());
+                Files.write(keine, LEER);
+            }
+        } catch (IOException e) {
+            // Der Lauf bekommt sie trotzdem: Ohne lesbare Datei bricht der Renderer ab und sagt es.
+            log.log(Level.WARNING, "Qualität: " + keine + " nicht geschrieben", e);
+        }
+        return keine;
+    }
+
     /** Die Zeile für {@code /heroicmap status}; null ohne Gebiete. Siehe docs/qualitaet.md, „Status“. */
     String zeile() {
         return status;
+    }
+
+    /** Wie {@link #zeile()}; ohne {@code an} sagt sie, dass renderer.quality-areas die Gebiete abschaltet. */
+    String zeile(boolean an) {
+        return an ? status : "Gebiete: aus, renderer.quality-areas ist false";
     }
 
     private String status() {

@@ -170,8 +170,8 @@ final class Ampeln {
     }
 
     /**
-     * Wie unten, dazu die Stufe: gelb, wenn ein gezeichneter Baum anders packt, als config.yml will, oder wenn ein Baum
-     * zum Download auf minimal steht. Siehe docs/ampeln.md, „Die Ampeln“.
+     * Wie unten, dazu die Stufe: gelb, wenn ein gezeichneter Baum anders packt, als config.yml will, wenn ein Umpacken
+     * nicht fertig ist oder wenn ein Baum zum Download auf minimal steht. Siehe docs/ampeln.md, „Die Ampeln“.
      */
     static Ampel karte(Konfiguration.Baum baum, Path ordner, String ausgang) {
         Ampel a = karte(baum.ordner(), ordner, ausgang);
@@ -179,9 +179,10 @@ final class Ampeln {
             return a;
         }
         String stufe = Laeufe.stufe(ordner);
-        String anders = Laeufe.abweichung(baum, stufe);
+        // Braucht der Baum ohnehin einen vollen Lauf, ist er oben schon rot und nennt ihn.
+        var anders = Laeufe.umstellen(baum, stufe, Laeufe.umpackenOffen(ordner), false);
         if (anders != null) {
-            return new Ampel(a.name(), Farbe.GELB, "packt " + stufe + ", " + anders);
+            return new Ampel(a.name(), Farbe.GELB, "packt " + stufe + ", " + anders.satz());
         }
         return baum.download() && "minimal".equals(stufe) ? new Ampel(a.name(), Farbe.GELB,
                 "packt minimal: Mit dem Relief „Flach“ im Mod können Farbflächen sichtbar werden") : a;

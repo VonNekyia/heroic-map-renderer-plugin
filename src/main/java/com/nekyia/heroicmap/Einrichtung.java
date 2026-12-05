@@ -405,10 +405,10 @@ final class Einrichtung {
     }
 
     /**
-     * Die Zeile {@code estimate} des Renderers als Satz: Dauer und Platz als Spanne, und ob der Platz reicht.
-     * Siehe docs/einrichten.md, „Schätzen“.
+     * Die Zeile {@code estimate} des Renderers als Satz: Dauer und Platz als Spanne, und ob der Platz reicht. Mit
+     * {@code gebiete} dazu, dass die Schätzung sie nicht zählt. Siehe docs/einrichten.md, „Schätzen“.
      */
-    static String schaetzung(String zeile) {
+    static String schaetzung(String zeile, boolean gebiete) {
         JsonObject j;
         try {
             j = JsonParser.parseString(zeile).getAsJsonObject();
@@ -422,7 +422,8 @@ final class Einrichtung {
         String platz = j.get("enough") instanceof JsonPrimitive p && p.isBoolean() ? p.getAsBoolean() ? ", der Platz reicht"
                 : ", der Platz reicht nicht" : "";
         return "rund " + spanne(dauer(s.get(0).getAsLong()), dauer(s.get(1).getAsLong())) + ", "
-                + spanne(groesse(b.get(0).getAsLong()), groesse(b.get(1).getAsLong())) + platz;
+                + spanne(groesse(b.get(0).getAsLong()), groesse(b.get(1).getAsLong())) + platz
+                + (gebiete ? "; ohne die Gebiete mit eigener Stufe, wo sie genauer packen, braucht die Karte mehr Platz" : "");
     }
 
     private static String spanne(String von, String bis) {

@@ -276,7 +276,7 @@ final class EinrichtungDialog {
         var baum = s.datei.konf().baeume().stream().filter(b -> b.kamera().equals("top-north") && Integer.valueOf(4).equals(b.scale())
                 && !b.cinematic() && !b.flat()).findFirst().orElse(new Konfiguration.Baum("top-north", "s", 4, false, true, false));
         String nicht = laeufe == null ? "kein Renderer" : laeufe.schaetze(baum, (zeile, ausgang) -> innen(() -> {
-            s.schaetzung = zeile != null ? Einrichtung.schaetzung(zeile) : "nicht möglich: " + ausgang;
+            s.schaetzung = zeile != null ? Einrichtung.schaetzung(zeile, plugin.hatGebiete()) : "nicht möglich: " + ausgang;
             if (sitzungen.get(p.getUniqueId()) == s) {
                 zeigeSchritt(p);
             }

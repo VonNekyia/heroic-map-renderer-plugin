@@ -54,7 +54,7 @@ import org.bukkit.plugin.messaging.PluginMessageListener;
  */
 public final class HeroicMapPlugin extends JavaPlugin implements PluginMessageListener, Listener {
 
-    private static final List<String> BEFEHLE = List.of("render", "update", "compact", "status", "cancel");
+    private static final List<String> BEFEHLE = List.of("render", "update", "compact", "repack", "status", "cancel");
     /** Wer sie hat, sieht Mitspieler und wird gesehen. Siehe docs/mitspieler.md, „Wer wen sieht“. */
     static final String SHOW = "heroicmap.show";
     /** Wer sie hat, bekommt im Mod die Ebenen. Siehe docs/ebenen.md, „Mod“. */
@@ -210,10 +210,7 @@ public final class HeroicMapPlugin extends JavaPlugin implements PluginMessageLi
                 schreibeSpieler("Dateien je Spieler", () -> s.schreibe(ebenen.stand(), ebenen.api().knoepfe(),
                         Instant.now().getEpochSecond()));
             }
-            // Nicht beim Stoppen: Dann gehen die Ebenen anderer Plugins vor diesem, und die Frist der Gebiete liefe ab.
-            if (!getServer().isStopping()) {
-                gebiete.pruefe(ebenen.api().gebiete(), installiert, Instant.now());
-            }
+            pruefeGebiete();
         }, 1, 1, TimeUnit.SECONDS);
         getServer().getGlobalRegionScheduler().runAtFixedRate(this, t -> sichtTakt(), 20, 20);
         getServer().getGlobalRegionScheduler().runAtFixedRate(this, t -> ebenenAnMod(), 20, 20);
@@ -227,6 +224,13 @@ public final class HeroicMapPlugin extends JavaPlugin implements PluginMessageLi
         }
         einstellungen = konf;
         laeufe = new Laeufe(konf, getLogger(), getDataFolder().toPath());
+        // Vor jedem Lauf auf dem Stand der Ebenen, nicht erst mit der nächsten Sekunde. Siehe docs/qualitaet.md,
+        // „Was ein Lauf bekommt“.
+        boolean mitGebieten = konf.gebiete();
+        laeufe.gebiete = () -> {
+            pruefeGebiete();
+            return gebiete.fuerLauf(mitGebieten);
+        };
         laeufe.raeumeAuf();
         laeufe.markiere();
         // Die Sprites der Banner: nach dem ersten Schreiben der Ebenen, nach neuen Entwürfen und nach einem Lauf mit
@@ -730,8 +734,8 @@ public final class HeroicMapPlugin extends JavaPlugin implements PluginMessageLi
         if (args.length >= 1 && args[0].equals("set")) {
             return setze(sender, args);
         }
-        // Nur render nimmt ein zweites Wort, den Ordner eines Baums. Siehe docs/laeufe.md, „Befehle“.
-        if (args.length != 1 && !(args.length == 2 && args[0].equals("render"))) {
+        // Nur render und repack nehmen ein zweites Wort, den Ordner eines Baums. Siehe docs/laeufe.md, „Befehle“.
+        if (args.length != 1 && !(args.length == 2 && (args[0].equals("render") || args[0].equals("repack")))) {
             return false;
         }
         if (args[0].equals("layers")) {
@@ -762,6 +766,7 @@ public final class HeroicMapPlugin extends JavaPlugin implements PluginMessageLi
             case "render" -> laeufe.starte(Laeufe.Art.VOLL, args.length == 2 ? args[1] : null);
             case "update" -> laeufe.starte(Laeufe.Art.UPDATE);
             case "compact" -> laeufe.starte(Laeufe.Art.VERDICHTEN);
+            case "repack" -> laeufe.starte(Laeufe.Art.UMPACKEN, args.length == 2 ? args[1] : null);
             case "status" -> laeufe.status() + (webserver != null ? "\n" + webserver.status() : "") + "\n" + ebenenStatus();
             case "cancel" -> laeufe.brichAb() ? "Der Lauf wird abgebrochen." : "Es läuft kein Lauf.";
             default -> null;
@@ -911,9 +916,24 @@ public final class HeroicMapPlugin extends JavaPlugin implements PluginMessageLi
         }
     }
 
+    /**
+     * Bringt die Datei der Gebiete auf den Stand der Ebenen. Nicht beim Stoppen: Dann gehen die Ebenen anderer
+     * Plugins vor diesem, und die Frist der Gebiete liefe ab.
+     */
+    private void pruefeGebiete() {
+        if (!getServer().isStopping()) {
+            gebiete.pruefe(ebenen.api().gebiete(), installiert, Instant.now());
+        }
+    }
+
+    /** Ob Läufe Gebiete mit eigener Stufe bekommen; die Schätzung zählt sie nicht. */
+    boolean hatGebiete() {
+        return einstellungen.gebiete() && gebiete.zeile(true) != null;
+    }
+
     /** Die Zeile der Ebenen, darunter die der Gebiete mit eigener Qualität, wenn es welche gibt. */
     private String ebenenStatus() {
-        String g = gebiete.zeile();
+        String g = gebiete.zeile(einstellungen.gebiete());
         return ebenen.status() + (g == null ? "" : "\n" + g);
     }
 
@@ -1052,7 +1072,7 @@ public final class HeroicMapPlugin extends JavaPlugin implements PluginMessageLi
                     : args.length == 2 && args[0].equals("ip") ? Stream.of("an", "aus") : Stream.<String>empty();
             return w.filter(b -> b.startsWith(args[args.length - 1])).toList();
         }
-        if (args.length == 2 && args[0].equals("render") && laeufe != null) {
+        if (args.length == 2 && (args[0].equals("render") || args[0].equals("repack")) && laeufe != null) {
             return laeufe.ordner().stream().filter(o -> o.startsWith(args[1])).toList();
         }
         if (args.length >= 2 && args[0].equals("set")) {

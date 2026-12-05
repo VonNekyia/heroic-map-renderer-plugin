@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -277,6 +278,39 @@ class GebieteTest {
         assertEquals(mit(STADT.replace("meinplugin:regionen/stadt-1", "anderes:zonen/zone").replace("good", "maximal")
                 .replace("[100.0,", "[500.0,").replace("[160.0,", "[560.0,")), inhalt());
         assertTrue(log.contains("Qualität: meinplugin ist nicht mehr installiert, seine Gebiete fallen weg: 1"), log.toString());
+    }
+
+    @Test
+    void was_ein_lauf_bekommt() throws IOException {
+        String leer = "{\"v\":1,\"areas\":[]}";
+        assertNull(gebiete.fuerLauf(true), "nie trug eine Region eine Stufe: keine Datei, kein Schalter");
+        assertNull(gebiete.zeile(true));
+        // Mit renderer.quality-areas: false eine leere Liste in einer eigenen Datei, auch ohne Gebiete.
+        Path keine = gebiete.fuerLauf(false);
+        assertEquals(datei.resolveSibling("keine-gebiete.json"), keine);
+        assertEquals(leer, Files.readString(keine));
+        assertFalse(Files.exists(datei));
+        assertEquals("Gebiete: aus, renderer.quality-areas ist false", gebiete.zeile(false));
+
+        regionen().put(stadt("stadt-1", 100).withQuality(Quality.GOOD));
+        pruefe(T0);
+        assertEquals(datei, gebiete.fuerLauf(true));
+        assertEquals("Gebiete: 1 aus meinplugin:regionen (good)", gebiete.zeile(true));
+        // Die Datei der Gebiete bleibt mit false, wie sie ist: Sie ist weiter das Gedächtnis.
+        assertEquals(keine, gebiete.fuerLauf(false));
+        assertEquals(mit(STADT), inhalt());
+        assertEquals("Gebiete: aus, renderer.quality-areas ist false", gebiete.zeile(false));
+
+        // Geschrieben nur bei anderem Inhalt: Die Zeit der Datei weckt ruhende Bäume.
+        var frueher = FileTime.from(T0);
+        Files.setLastModifiedTime(keine, frueher);
+        gebiete.fuerLauf(false);
+        assertEquals(frueher, Files.getLastModifiedTime(keine));
+        Files.write(keine, new byte[] {(byte) 0xff, '{'});
+        Files.setLastModifiedTime(keine, frueher);
+        gebiete.fuerLauf(false);
+        assertEquals(leer, Files.readString(keine));
+        assertTrue(Files.getLastModifiedTime(keine).compareTo(frueher) > 0);
     }
 
     @Test
