@@ -418,7 +418,8 @@ class EinrichtungTest {
                 Einrichtung.schaetzung(ganz.replace("[1500,2400]", "null").replace("[3000000000,5200000000]", "null"), false));
         assertEquals("Die Welt hat noch keine fertig erzeugten Chunks", Einrichtung.schaetzung("{\"phase\":\"estimate\",\"chunks\":0}", false));
         assertEquals("nicht lesbar", Einrichtung.schaetzung("kein JSON", false));
-        assertEquals("rund 25 min bis 40 min, 3,0 GB bis 5,2 GB, der Platz reicht; ohne die Gebiete mit eigener Stufe, wo sie genauer packen, braucht die Karte mehr Platz",
+        assertEquals("rund 25 min bis 40 min, 3,0 GB bis 5,2 GB, der Platz reicht; geschätzt ohne die Gebiete mit eigener Stufe: "
+                + "Wo sie genauer packen als die Karte, braucht sie mehr Platz",
                 Einrichtung.schaetzung(ganz, true));
         assertEquals("Die Welt hat noch keine fertig erzeugten Chunks", Einrichtung.schaetzung("{\"phase\":\"estimate\",\"chunks\":0}", true),
                 "ohne Schätzung kein Satz zu den Gebieten");

@@ -179,8 +179,8 @@ Schätzung für die Karte des Mods: rund 25 min bis 40 min, 3,0 GB bis 5,2 GB, d
   (`Laeufe.schaetzung`); der Renderer schätzt mit der Stufe des Baums.
   Bekommen Läufe Gebiete mit eigener Stufe, siehe
   [Qualität je Gebiet](qualitaet.md), hängt der Dialog an den Satz:
-  „; ohne die Gebiete mit eigener Stufe, wo sie genauer packen, braucht
-  die Karte mehr Platz“.
+  „; geschätzt ohne die Gebiete mit eigener Stufe: Wo sie genauer packen
+  als die Karte, braucht sie mehr Platz“.
 - Die Zeile des Renderers und ihre Felder: in seiner Doku,
   [`docs/plugin.md`, „Schätzung als JSON“](https://github.com/VonNekyia/heroic-map-renderer/blob/master/docs/plugin.md#schätzung-als-json).
 

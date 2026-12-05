@@ -423,7 +423,8 @@ final class Einrichtung {
                 : ", der Platz reicht nicht" : "";
         return "rund " + spanne(dauer(s.get(0).getAsLong()), dauer(s.get(1).getAsLong())) + ", "
                 + spanne(groesse(b.get(0).getAsLong()), groesse(b.get(1).getAsLong())) + platz
-                + (gebiete ? "; ohne die Gebiete mit eigener Stufe, wo sie genauer packen, braucht die Karte mehr Platz" : "");
+                + (gebiete ? "; geschätzt ohne die Gebiete mit eigener Stufe: "
+                        + "Wo sie genauer packen als die Karte, braucht sie mehr Platz" : "");
     }
 
     private static String spanne(String von, String bis) {
