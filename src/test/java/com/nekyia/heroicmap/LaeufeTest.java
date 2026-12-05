@@ -456,14 +456,190 @@ class LaeufeTest {
         }
         Files.writeString(baum().resolve("map.json"), "kaputt");
         assertNull(Laeufe.stufe(baum()));
-        // Weicht config.yml ab, sagt eine Zeile, was zu tun ist; beim Baum zum Download mit dem Hinweis auf den Mod.
-        assertNull(Laeufe.abweichung(KARTE, "maximal"), "ohne Stufe in der Config weicht nichts ab");
-        assertNull(Laeufe.abweichung(mitStufe(KARTE, "good"), "good"));
-        assertNull(Laeufe.abweichung(mitStufe(KARTE, "good"), null), "ein neuer Baum");
-        assertEquals("config will good: /heroicmap render 2x1-se stellt um und zeichnet jede Kachel neu",
-                Laeufe.abweichung(mitStufe(KARTE, "good"), "maximal"));
-        assertEquals("config will small: /heroicmap render top-north-s stellt um und zeichnet jede Kachel neu; danach lädt jeder "
-                + "Spieler mit dem Mod die Karte einmal ganz neu", Laeufe.abweichung(mitStufe(OBEN, "small"), "good"));
+    }
+
+    private static final String NEU_LADEN = "; danach lädt jeder Spieler mit dem Mod die Karte einmal ganz neu";
+
+    @Test
+    void der_weg_auf_die_stufe_aus_der_config() {
+        var good = mitStufe(KARTE, "good");
+        assertNull(Laeufe.umstellen(KARTE, "maximal", null, false), "ohne Stufe in der Config weicht nichts ab");
+        assertNull(Laeufe.umstellen(good, "good", null, false));
+        assertNull(Laeufe.umstellen(good, null, null, false), "ein neuer Baum");
+        assertNull(Laeufe.umstellen(good, null, "good", false), "ohne lesbare map.json auch mit der Datei nichts");
+        // Von maximal und maximal_compact aus packt repack um, ohne die Welt.
+        for (String verlustfrei : List.of("maximal", "maximal_compact")) {
+            assertEquals(new Laeufe.Umstellen(true, "good", "config will good: /heroicmap repack 2x1-se stellt um, ohne die Welt neu zu zeichnen"),
+                    Laeufe.umstellen(good, verlustfrei, null, false), verlustfrei);
+        }
+        assertEquals(new Laeufe.Umstellen(true, "maximal", "config will maximal: /heroicmap repack top-north-s stellt um, ohne die Welt neu zu "
+                + "zeichnen" + NEU_LADEN), Laeufe.umstellen(mitStufe(OBEN, "maximal"), "maximal_compact", null, false),
+                "beim Baum zum Download in derselben Zeile der Hinweis auf den Mod");
+        // Von good, small und minimal aus führt nur ein voller Lauf weiter, auch zurück; ebenso von einer unbekannten Stufe.
+        for (String stufe : List.of("minimal", "small", "neu")) {
+            var u = Laeufe.umstellen(good, stufe, null, false);
+            assertFalse(u.repack(), stufe);
+            assertEquals("config will good: /heroicmap render 2x1-se stellt um und zeichnet jede Kachel neu", u.satz(), stufe);
+        }
+        assertEquals("config will small: /heroicmap render top-north-s stellt um und zeichnet jede Kachel neu" + NEU_LADEN,
+                Laeufe.umstellen(mitStufe(OBEN, "small"), "good", null, false).satz());
+        // Braucht der Baum ohnehin einen vollen Lauf, stellt der gleich mit um.
+        var voll = Laeufe.umstellen(good, "maximal", null, true);
+        assertFalse(voll.repack());
+        assertEquals("config will good: /heroicmap render 2x1-se stellt um und zeichnet jede Kachel neu", voll.satz());
+    }
+
+    @Test
+    void ein_umpacken_das_nicht_fertig_ist() throws Exception {
+        assertNull(Laeufe.umpackenOffen(baum()), "ohne die Datei");
+        Path datei = baum().resolve("repack-offen.json");
+        Files.writeString(datei, "{\"quelle\":\"maximal\",\"ziel\":\"good\",\"beginn\":1}");
+        assertEquals("good", Laeufe.umpackenOffen(baum()));
+        for (String kaputt : List.of("kaputt", "{}", "{\"ziel\":4}", "[]")) {
+            Files.writeString(datei, kaputt);
+            assertEquals("", Laeufe.umpackenOffen(baum()), kaputt);
+        }
+        var good = mitStufe(KARTE, "good");
+        String fort = "Umpacken nicht fertig: /heroicmap repack 2x1-se setzt fort";
+        // map.json nennt das Ziel schon vor der ersten Kachel: Ohne die Datei sähe der Baum fertig aus.
+        assertEquals(new Laeufe.Umstellen(true, "good", fort), Laeufe.umstellen(good, "good", "good", false));
+        assertEquals(new Laeufe.Umstellen(true, "small", fort), Laeufe.umstellen(KARTE, "small", "small", false),
+                "ohne Stufe in der Config kommt das Ziel aus der Datei");
+        assertEquals(new Laeufe.Umstellen(true, "small", fort), Laeufe.umstellen(KARTE, "maximal", "small", false),
+                "auch wenn map.json noch die Quelle nennt");
+        assertEquals(new Laeufe.Umstellen(true, "good", "Umpacken nicht fertig, config will good: /heroicmap repack 2x1-se setzt fort"),
+                Laeufe.umstellen(good, "maximal", "good", false), "endete zwischen den beiden Dateien");
+        assertEquals("Umpacken nicht fertig: /heroicmap repack top-north-s setzt fort" + NEU_LADEN,
+                Laeufe.umstellen(mitStufe(OBEN, "good"), "good", "good", false).satz(), "beim Baum zum Download mit dem Hinweis");
+        // Nicht lesbar: weiter mit repack, das Ziel aus der Config, sonst aus map.json.
+        assertEquals(new Laeufe.Umstellen(true, "good", fort), Laeufe.umstellen(KARTE, "good", "", false));
+        assertEquals(new Laeufe.Umstellen(true, "small", "Umpacken nicht fertig, config will small: /heroicmap repack 2x1-se setzt fort"),
+                Laeufe.umstellen(mitStufe(KARTE, "small"), "good", "", false));
+        // Ein anderes Ziel als die Config lehnt der Renderer ab: nur ein voller Lauf.
+        var anders = Laeufe.umstellen(mitStufe(KARTE, "small"), "good", "good", false);
+        assertFalse(anders.repack());
+        assertEquals("Umpacken nach good nicht fertig, config will small: /heroicmap render 2x1-se stellt um und zeichnet jede Kachel neu",
+                anders.satz());
+        assertEquals("Umpacken nach small nicht fertig: /heroicmap render 2x1-se zeichnet jede Kachel neu",
+                Laeufe.umstellen(good, "good", "small", false).satz(), "ein voller Lauf schrieb seine Stufe und räumte die Datei nicht weg");
+        var voll = Laeufe.umstellen(good, "good", "good", true);
+        assertFalse(voll.repack(), "braucht der Baum ohnehin einen vollen Lauf, setzt repack nicht fort");
+        assertEquals("Umpacken nicht fertig: /heroicmap render 2x1-se zeichnet jede Kachel neu", voll.satz());
+    }
+
+    @Test
+    void umpacken_je_baum_auf_die_stufe_der_config() throws Exception {
+        var l = kompakt(false, mitStufe(KARTE, "good"), mitStufe(OBEN, "small"));
+        assertEquals(List.of(), l.plane(Art.UMPACKEN));
+        assertEquals(List.of("2x1-se: noch kein Baum zum Umpacken, erst /heroicmap render",
+                "top-north-s: noch kein Baum zum Umpacken, erst /heroicmap render"), log);
+        Files.writeString(baum().resolve("map.json"), "{}");
+        Path oben = Files.createDirectories(tmp.resolve("tiles/top-north-s"));
+        Files.writeString(oben.resolve("map.json"), "{\"compact\":true}");
+        var plan = l.plane(Art.UMPACKEN);
+        assertEquals(2, plan.size());
+        assertEquals(List.of(JAVA.toString(), "--repack", baum().toString(), "--quality", "good", "--threads", "6", "--low-priority"),
+                plan.get(0).befehl(), "Threads wie ein voller Lauf, ohne Welt, Assets, --progress und --quality-areas");
+        assertFalse(plan.get(0).leise());
+        assertEquals(List.of(JAVA.toString(), "--repack", oben.toString(), "--quality", "small", "--threads", "6", "--low-priority",
+                "--manifest"), plan.get(1).befehl(), "sonst entfernte der Renderer das Manifest");
+        assertEquals(List.of("top-north-s"), l.plane(Art.UMPACKEN, "top-north-s").stream().map(Auftrag::baum).toList(), "nur der genannte");
+
+        // Was ausbleibt, je mit einem Satz: nichts zu tun, und unter maximal_compact nur ein voller Lauf.
+        Files.writeString(baum().resolve("map.json"), "{\"quality\":\"good\"}");
+        Files.writeString(oben.resolve("map.json"), "{\"quality\":\"good\"}");
+        var gruende = new ArrayList<String>();
+        assertEquals(List.of(), l.planeUmpacken(null, gruende));
+        assertEquals(List.of("2x1-se: packt good, config.yml will nichts anderes", "top-north-s: packt good, config will small: /heroicmap render "
+                + "top-north-s stellt um und zeichnet jede Kachel neu" + NEU_LADEN), gruende);
+
+        // Ein offenes Umpacken setzt repack fort, mit dem Ziel der Config oder ohne sie mit dem der Datei.
+        Files.writeString(baum().resolve("repack-offen.json"), "{\"quelle\":\"maximal\",\"ziel\":\"good\",\"beginn\":1}");
+        assertEquals(List.of("--quality", "good"), l.planeUmpacken("2x1-se", new ArrayList<>()).getFirst().befehl().subList(3, 5));
+        assertEquals(List.of("--quality", "good"), kompakt(false, KARTE).planeUmpacken(null, new ArrayList<>()).getFirst().befehl().subList(3, 5),
+                "ohne Stufe in der Config");
+        Files.writeString(baum().resolve("repack-offen.json"), "{\"quelle\":\"maximal\",\"ziel\":\"small\",\"beginn\":1}");
+        gruende.clear();
+        assertEquals(List.of(), l.planeUmpacken("2x1-se", gruende), "ein anderes Ziel lehnte der Renderer ab");
+        assertEquals(List.of("2x1-se: packt good, Umpacken nach small nicht fertig: /heroicmap render 2x1-se zeichnet jede Kachel neu"), gruende);
+        Files.delete(baum().resolve("repack-offen.json"));
+
+        // Ein abgebrochener Lauf im Baum: erst der, bei jedem Ziel.
+        Files.writeString(baum().resolve("map.json"), "{}");
+        for (String offen : List.of("gebiet-offen.bin", "stand-neu-liegen.bin", "gebiete-neu.json")) {
+            Path f = Files.writeString(baum().resolve(offen), "");
+            gruende.clear();
+            assertEquals(List.of(), l.planeUmpacken("2x1-se", gruende), offen);
+            assertEquals(List.of("2x1-se: ein Lauf ist nicht fertig, erst /heroicmap update"), gruende, offen);
+            Files.delete(f);
+        }
+        standNeu(1, 0);
+        gruende.clear();
+        assertEquals(List.of(), l.planeUmpacken("2x1-se", gruende));
+        assertEquals(List.of("2x1-se: ein Lauf ist nicht fertig, erst /heroicmap render 2x1-se"), gruende, "ein voller Lauf");
+        Files.delete(baum().resolve("stand-neu.bin"));
+        assertEquals(1, l.planeUmpacken("2x1-se", gruende).size(), "ohne offenen Lauf wieder");
+    }
+
+    @Test
+    void ein_baum_der_einen_vollen_lauf_braucht_bekommt_render_statt_repack() throws Exception {
+        Files.writeString(baum().resolve("map.json"), "{}");
+        var l = kompakt(false, mitStufe(KARTE, "good"));
+        assertEquals(1, l.plane(Art.UMPACKEN).size());
+        l.starte("Update", List.of(new Auftrag("2x1-se", falscher("anderer-build"), false)));
+        assertTrue(l.warte(30_000));
+        assertTrue(l.status().endsWith(", Fehler, Code 1: neuer Renderer: erst /heroicmap render 2x1-se"), l::status);
+        // Der volle Lauf stellt die Stufe gleich mit um; repack davor packte jede Kachel um, die er danach neu zeichnet.
+        String satz = "config will good: /heroicmap render 2x1-se stellt um und zeichnet jede Kachel neu";
+        assertTrue(l.status().contains("\nPackung: 2x1-se maximal, " + satz + "\n"), l::status);
+        var gruende = new ArrayList<String>();
+        assertEquals(List.of(), l.planeUmpacken(null, gruende));
+        assertEquals(List.of("2x1-se: packt maximal, " + satz), gruende);
+        assertEquals("Kein Baum umzupacken.\nAusgelassen: 2x1-se: packt maximal, " + satz, l.starte(Art.UMPACKEN));
+        assertEquals(1, kompakt(false, mitStufe(KARTE, "good")).plane(Art.UMPACKEN).size(), "nach einem Neustart weiss das Plugin es nicht mehr");
+    }
+
+    @Test
+    void die_antwort_auf_repack_nennt_baeume_ziele_und_den_mod() throws Exception {
+        var karte = mitStufe(KARTE, "good");
+        var oben = mitStufe(OBEN, "small");
+        var a = new Auftrag("2x1-se", List.of("r", "--repack", "x", "--quality", "good"), false);
+        var b = new Auftrag("top-north-s", List.of("r", "--repack", "y", "--quality", "small", "--manifest"), false);
+        assertEquals("Umpacken gestartet, die Ausgabe steht im Log: 2x1-se nach good.",
+                Laeufe.antwortUmpacken(List.of(a), List.of(karte, oben), List.of()), "ohne Baum zum Download kein Hinweis");
+        assertEquals("Umpacken gestartet, die Ausgabe steht im Log: 2x1-se nach good, top-north-s nach small. Danach lädt jeder Spieler mit "
+                + "dem Mod top-north-s einmal ganz neu.", Laeufe.antwortUmpacken(List.of(a, b), List.of(karte, oben), List.of()));
+        assertEquals("Umpacken gestartet, die Ausgabe steht im Log: top-north-s nach small. Danach lädt jeder Spieler mit dem Mod "
+                + "top-north-s einmal ganz neu.\nAusgelassen: 2x1-se: packt good, config.yml will nichts anderes",
+                Laeufe.antwortUmpacken(List.of(b), List.of(karte, oben), List.of("2x1-se: packt good, config.yml will nichts anderes")));
+        assertEquals("Kein Baum umzupacken.\nAusgelassen: x\nAusgelassen: y", Laeufe.antwortUmpacken(List.of(), List.of(karte), List.of("x", "y")));
+
+        // Der Befehl: ein Lauf wie jeder andere, nie neben einem zweiten.
+        var l = kompakt(false, karte, oben);
+        assertEquals("Keinen Baum fehlt in config.yml, nur 2x1-se, top-north-s", l.starte(Art.UMPACKEN, "fehlt"));
+        Files.writeString(baum().resolve("map.json"), "{}");
+        l.starte("Voller Lauf", List.of(new Auftrag("2x1-se", falscher("sleep"), false)));
+        assertTrue(l.starte(Art.UMPACKEN).startsWith("Es läuft schon: Voller Lauf"));
+        l.stoppe();
+        // Das Binär der Tests ist java und kennt --repack nicht: Der Lauf startet und endet mit einem Fehler.
+        assertEquals("Umpacken gestartet, die Ausgabe steht im Log: 2x1-se nach good.\nAusgelassen: top-north-s: noch kein Baum zum "
+                + "Umpacken, erst /heroicmap render", l.starte(Art.UMPACKEN));
+        assertTrue(l.warte(30_000));
+        assertTrue(l.status().contains("\n2x1-se, zuletzt Umpacken vor "), l::status);
+    }
+
+    @Test
+    void umpacken_liest_das_manifest_neu_zaehlt_aber_nicht_als_stand() throws Exception {
+        var l = laeufe();
+        int[] nachLauf = {0};
+        l.nachLauf(() -> nachLauf[0]++);
+        var befehl = new ArrayList<>(falscher("exit", "0"));
+        befehl.add("--repack");
+        l.starte("Umpacken", List.of(new Auftrag("a", befehl, false)));
+        assertTrue(l.warte(30_000));
+        assertTrue(l.status().endsWith(", umgepackt"), l::status);
+        assertTrue(l.erfolgreichSeit("a").isEmpty(), "die Kacheln decken nicht mehr ab als vorher");
+        assertEquals(1, nachLauf[0], "mit --manifest ist das Manifest neu");
     }
 
     @Test
@@ -580,9 +756,16 @@ class LaeufeTest {
         // Mit einer Stufe in config.yml: Stimmt sie, steht nur sie da; weicht sie ab, der Befehl, und beim Baum zum
         // Download in derselben Zeile der Hinweis auf den Mod.
         Files.writeString(baum().resolve("map.json"), "{\"quality\":\"good\"}");
-        assertEquals("Kein Lauf seit dem Start.\nPackung: 2x1-se good; top-north-s maximal_compact, config will good: /heroicmap render "
-                + "top-north-s stellt um und zeichnet jede Kachel neu; danach lädt jeder Spieler mit dem Mod die Karte einmal ganz neu",
+        assertEquals("Kein Lauf seit dem Start.\nPackung: 2x1-se good; top-north-s maximal_compact, config will good: /heroicmap repack "
+                + "top-north-s stellt um, ohne die Welt neu zu zeichnen; danach lädt jeder Spieler mit dem Mod die Karte einmal ganz neu",
                 kompakt(true, mitStufe(KARTE, "good"), mitStufe(OBEN, "good")).status());
+        // Ein Umpacken, das nicht fertig ist: map.json nennt das Ziel schon, die Datei im Baum sagt es.
+        Path offen = Files.writeString(baum().resolve("repack-offen.json"), "{\"quelle\":\"maximal\",\"ziel\":\"good\",\"beginn\":1}");
+        assertEquals("Kein Lauf seit dem Start.\nPackung: 2x1-se good, Umpacken nicht fertig: /heroicmap repack 2x1-se setzt fort",
+                kompakt(false, mitStufe(KARTE, "good")).status());
+        assertEquals("Kein Lauf seit dem Start.\nPackung: 2x1-se good, Umpacken nach good nicht fertig, config will small: /heroicmap render "
+                + "2x1-se stellt um und zeichnet jede Kachel neu", kompakt(false, mitStufe(KARTE, "small")).status());
+        Files.delete(offen);
         // Mit einer eigenen Stufe zählt renderer.compact für den Baum nicht, auch der Hinweis darauf entfällt.
         Files.writeString(baum().resolve("map.json"), "{\"minZoom\":0}");
         assertEquals("Kein Lauf seit dem Start.\nPackung: 2x1-se maximal", kompakt(true, mitStufe(KARTE, "maximal")).status());
@@ -922,6 +1105,10 @@ class LaeufeTest {
             Files.delete(f);
         }
         assertEquals(List.of(), l.plane(Art.UPDATE, null, true));
+        // Ein offenes Umpacken weckt den Takt nicht: Updates beenden es nicht, das tut nur /heroicmap repack.
+        Path umpacken = Files.writeString(baum().resolve("repack-offen.json"), "{\"ziel\":\"good\"}");
+        assertEquals(List.of(), l.plane(Art.UPDATE, null, true));
+        Files.delete(umpacken);
 
         Path pack = Files.createDirectories(tmp.resolve("world/datapacks/neu"));
         assertEquals(1, l.plane(Art.UPDATE, null, true).size(), "ein neues Datapack");
