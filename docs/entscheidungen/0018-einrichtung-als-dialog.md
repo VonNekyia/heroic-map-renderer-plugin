@@ -75,8 +75,10 @@ Velocity 4.3.1 in
 [PaperMC/Velocity#1919](https://github.com/PaperMC/Velocity/issues/1919).
 Text aus einem Textfeld filtert der Proxy darum nicht. Der Dialog hat ein
 Textfeld, den Port; das Plugin liest es nur als ganze Zahl von 1024 bis
-65535. Gemessen ist das nicht: Der Gegenversuch am echten Proxy steht vor
-dem ersten Release mit dem Dialog an.
+65535. Gemessen ist das nicht. Der Maintainer hat den Dialog an einem
+Client getestet und am 05.12.2026 bestätigt; ob über einen Proxy, ist
+nicht festgehalten, siehe [Einrichten](../einrichten.md),
+„Am Client geprüft“.
 
 ## Verworfen
 

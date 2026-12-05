@@ -1,6 +1,6 @@
 ---
 title: Einrichten mit /heroicmap setup
-description: Die geführte Einrichtung als Dialog im Spiel. Die Übersicht zeigt die Ampeln, und jede Ampel öffnet nur ihren Punkt, einen der Schritte Texturen, Aussehen, Webkarte und Mod oder eine Seite ohne Frage; „Der Reihe nach“ geht durch alles, was nicht grün ist. Dazu Zusammenfassung und Speichern, die Zustimmung zum Client-Jar im Dialog, der Knopf Schätzen, was der Dialog nicht tut und was an ihm noch nicht an einem Client geprüft ist.
+description: Die geführte Einrichtung als Dialog im Spiel. Die Übersicht zeigt die Ampeln, und jede Ampel öffnet nur ihren Punkt, einen der Schritte Texturen, Aussehen, Webkarte und Mod oder eine Seite ohne Frage; „Der Reihe nach“ geht durch alles, was nicht grün ist. Dazu Zusammenfassung und Speichern, die Zustimmung zum Client-Jar im Dialog, der Knopf Schätzen, was der Dialog nicht tut und wie er an einem Client geprüft ist.
 code:
   - src/main/java/com/nekyia/heroicmap/Einrichtung.java
   - src/main/java/com/nekyia/heroicmap/EinrichtungDialog.java
@@ -219,14 +219,16 @@ Schätzung für die Karte des Mods: rund 25 min bis 40 min, 3,0 GB bis 5,2 GB, d
   nur positiv). Die Übersicht stellt mehr als vier Knöpfe in zwei Spalten
   (`Einrichtung.spalten`).
 
-## Noch nicht an einem Client geprüft
+## Am Client geprüft
 
 `EinrichtungDialog` übersetzt gegen die Paper-API, und alles darunter ist
-getestet. Für den Dialog selbst braucht es einen Client. Offen bis zum
-Gegenversuch am echten Server:
+getestet. Den Dialog selbst prüft kein Test: Er braucht einen Client.
 
-- ob jede Seite so erscheint wie gedacht, mit Breite und Umbruch der Zeilen;
-- ob die Übersicht mit einem Knopf je Ampel in zwei Spalten lesbar bleibt;
-- ob die Antworten der Auswahl und des Textfelds so ankommen, wie
-  `Einrichtung.antwort` sie liest;
-- ob Clients über einen Proxy die Dialoge bekommen.
+- **Der Maintainer hat den Dialog an einem Client getestet** und am
+  05.12.2026 bestätigt.
+- **Ein Protokoll je Punkt gibt es nicht.** Nicht einzeln festgehalten ist:
+  - ob jede Seite so erscheint wie gedacht, mit Breite und Umbruch der Zeilen;
+  - ob die Übersicht mit einem Knopf je Ampel in zwei Spalten lesbar bleibt;
+  - ob die Antworten der Auswahl und des Textfelds so ankommen, wie
+    `Einrichtung.antwort` sie liest;
+  - ob Clients über einen Proxy die Dialoge bekommen.

@@ -325,7 +325,7 @@ Plugin das seiner Plattform aus, siehe [Konfiguration](konfiguration.md),
   nie zwei Karten im selben Ordner; „Als Nächstes“; der Satz der Schätzung
   in jeder Form, mit Gebieten samt dem Hinweis, dass sie nicht zählen.
   Den Dialog von Paper selbst prüft kein Test, siehe
-  [Einrichten](einrichten.md), „Noch nicht an einem Client geprüft“.
+  [Einrichten](einrichten.md), „Am Client geprüft“.
 - **`LaeufeTest`, Schätzen:** eine Schätzung läuft eingereiht wie ein Lauf,
   gibt die Zeile `estimate` und den Ausgang „geschätzt“, ruft keine Hooks
   und zählt nicht als fertiger Lauf; scheitert sie, kommt nur der Ausgang.
