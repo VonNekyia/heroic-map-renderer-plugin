@@ -134,6 +134,10 @@ gemessen in [Takt neben dem Autosave](messungen/2026-11-05-takt-neben-dem-autosa
     Ablagen, `region/` vor 26.1 und `dimensions/minecraft/overworld/region/`
     ab 26.1. Ist `world` eine Dimension, `dimensions/<ns>/<name>`, zählt ihr
     `region/`. Gibt es keinen dieser Ordner, ruht der Baum nie.
+  - Die Datei der Gebiete, die sein nächster Lauf bekäme, hat keine Zeit
+    ab diesem Beginn weniger 2 s. So setzt ein Update andere Gebiete um,
+    auch wenn niemand baut, siehe [Qualität je Gebiet](qualitaet.md), „Was
+    ein Lauf bekommt“. Ohne Datei zählt das nicht.
   - Neben `stand.bin` liegt nichts, was ein abgebrochener Lauf liegen
     lässt: `gebiet-offen.bin`, `stand-neu.bin`, `stand-neu-liegen.bin`. Mit
     `download: true` gibt es dazu ein `manifest` und keine Marke
@@ -168,6 +172,9 @@ gemessen in [Takt neben dem Autosave](messungen/2026-11-05-takt-neben-dem-autosa
 - **Manifest:** Ein Baum mit `download: true` bekommt bei jedem Lauf
   `--manifest`, voll wie Update. Ein Lauf ohne den Schalter entfernte das
   Manifest, siehe [Download](download.md), „Manifest“.
+- **Gebiete:** Volle Läufe und Updates bekommen `--quality-areas` mit der
+  Datei der Gebiete, wenn es sie gibt, ein fortgesetzter voller Lauf
+  nicht. Siehe [Qualität je Gebiet](qualitaet.md), „Was ein Lauf bekommt“.
 - **Hinter dem Server:** immer `--low-priority` (heroic-map-renderer#148);
   `--threads` bei Updates mit `renderer.threads`, Vorgabe 1, bei vollen
   Läufen und beim Nachverdichten mit `renderer.full-run-threads`, Vorgabe

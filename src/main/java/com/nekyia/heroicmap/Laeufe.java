@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -110,6 +111,11 @@ final class Laeufe {
     Path musl = MUSL;
     /** Das Pack von Nexo, nur mit renderer.nexo; Tests setzen ein eigenes. */
     Nexo nexo;
+    /**
+     * Die Datei der Gebiete mit eigener Stufe für --quality-areas, auf dem Stand der Ebenen; null ohne. Das Plugin
+     * setzt sie, Tests eine eigene. Siehe docs/qualitaet.md, „Was ein Lauf bekommt“.
+     */
+    Supplier<Path> gebiete = () -> null;
 
     /** {@code daten} ist der Datenordner des Plugins, mit der PID-Datei und dem Cache des Client-Jars. */
     Laeufe(Konfiguration konf, Logger log, Path daten) {
@@ -222,6 +228,7 @@ final class Laeufe {
             return umpacken;
         }
         List<Auftrag> auftraege = new ArrayList<>();
+        Path datei = art == Art.VERDICHTEN ? null : gebiete.get();
         for (Konfiguration.Baum baum : konf.baeume()) {
             if (nur != null && !baum.ordner().equals(nur)) {
                 continue;
@@ -263,7 +270,13 @@ final class Laeufe {
             if (art == Art.UPDATE && ohneBoden(ordner) && bodenGeplant.add(baum.ordner())) {
                 auftraege.add(new Auftrag(baum.ordner(), boden(ordner), false));
             }
-            auftraege.add(new Auftrag(baum.ordner(), befehl(baum, art, resume), art == Art.UPDATE));
+            List<String> b = befehl(baum, art, resume);
+            // Nicht an einem fortgesetzten vollen Lauf: Nennt die Datei inzwischen andere Gebiete, setzte der Renderer
+            // nicht fort und zeichnete von vorn. Siehe docs/qualitaet.md, „Was ein Lauf bekommt“.
+            if (datei != null && !(art == Art.VOLL && resume)) {
+                b.addAll(List.of("--quality-areas", datei.toString()));
+            }
+            auftraege.add(new Auftrag(baum.ordner(), b, art == Art.UPDATE));
         }
         return auftraege;
     }
@@ -547,7 +560,8 @@ final class Laeufe {
 
     /**
      * Ruht der Baum im Takt: Er hatte seit dem Start einen fertigen Lauf, seit dessen Beginn schrieb niemand in
-     * region/ oder datapacks/ der Welt, und im Ordner des Baums liegt nichts Offenes. Der Beginn, nicht das Ende:
+     * region/ oder datapacks/ der Welt oder in die Datei der Gebiete, die sein nächster Lauf bekäme, und im Ordner
+     * des Baums liegt nichts Offenes. Der Beginn, nicht das Ende:
      * Der Renderer liest die Stempel der Regionen am Anfang des Laufs, was danach kam, kennt sein Stand nicht.
      * Siehe docs/laeufe.md, „Zeitplan“.
      */
@@ -565,6 +579,15 @@ final class Laeufe {
             return false;
         }
         var grenze = FileTime.from(seit.minus(TOLERANZ));
+        // Andere Gebiete setzt erst ein Update um, auch wenn niemand baut. Nicht lesbar zählt als neu, wie in neuIn.
+        Path datei = gebiete.get();
+        try {
+            if (datei != null && Files.getLastModifiedTime(datei).compareTo(grenze) >= 0) {
+                return false;
+            }
+        } catch (IOException e) {
+            return false;
+        }
         List<Path> regionen = regionen().stream().filter(Files::isDirectory).toList();
         // Ohne Ordner mit Regionen sähe der Takt nie eine Änderung; dann lieber jedes Mal zeichnen.
         return !regionen.isEmpty() && regionen.stream().noneMatch(r -> neuIn(r, grenze)) && !neuIn(wurzel().resolve("datapacks"), grenze);

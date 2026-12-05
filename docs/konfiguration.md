@@ -37,6 +37,7 @@ Die Statistik über bStats hat hier keinen Schlüssel; sie schaltet
 | `renderer.client-version` | leer: die zur Welt | `--client-version` | die Version des Client-Jars, etwa `"26.2"` |
 | `renderer.quality` | leer: jeder Baum packt, wie er ist | `--quality` bei vollen Läufen | die Stufe für alle Bäume, `minimal`, `small`, `good`, `maximal_compact` oder `maximal`, siehe „Stufe“ |
 | `renderer.compact` | `false` | `--compact` bei vollen Läufen | veraltet, gilt weiter: für einen neuen Baum ohne Stufe `maximal_compact`; einen bestehenden packt `/heroicmap compact` nach, siehe [Läufe](laeufe.md), „Kompakt“ |
+| `renderer.quality-areas` | `true` | `--quality-areas` bei vollen Läufen und Updates | Gebiete mit eigener Stufe aus anderen Plugins, etwa Städte, packen mindestens so genau; `false` gibt jedem Lauf eine leere Liste, siehe [Qualität je Gebiet](qualitaet.md), „Was ein Lauf bekommt“ |
 | `world` | leer: die Hauptwelt | `--world` | die Weltwurzel mit `level.dat` |
 | `tiles` | `plugins/HeroicMap/tiles` | `--tiles` | die Wurzel der Kachelbäume |
 | `karte.name` | leer | – | der Name dieses Servers für den Ordner im Mod, etwa `main`; nur, wenn der Proxy keinen meldet, siehe [Mehrere Server](mehrere-server.md), „Name vom Proxy“ |

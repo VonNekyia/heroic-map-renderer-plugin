@@ -162,6 +162,7 @@ Plugin das seiner Plattform aus, siehe [Konfiguration](konfiguration.md),
   `karte.von-url` und `karte.von-oeffentlich` ohne `karte.von`,
   `-oeffentlich` nur mit `-url`, ohne Baum nur mit `karte.von-url`;
   `karte.von` gilt nicht mehr, ist kein Fehler und gibt eine Zeile im Log.
+  `renderer.quality-areas` mit Vorgabe `true`, auch ohne den Schlüssel.
 - **`VorlageTest`:** eine alte `config.yml` mit eigenen Werten und
   Kommentaren, auch in `trees`, und unbekannten Schlüsseln: Jede ihrer
   Zeilen bleibt, jeder Schlüssel der Vorlage ist danach da, mit Vorgabe und
@@ -204,6 +205,12 @@ Plugin das seiner Plattform aus, siehe [Konfiguration](konfiguration.md),
   Zeile im Log; ausgepackt nur bei neuem Zip; ein halb geschriebenes oder
   fehlendes Zip lässt den letzten Ordner, dasselbe kaputte nur einmal
   versucht.
+- **`LaeufeTest`, Gebiete:** `--quality-areas` mit der Datei an vollem
+  Lauf, Update von Hand und im Takt und am fortgesetzten Update, nicht am
+  fortgesetzten vollen Lauf, nie an Boden, Nachverdichten und Umpacken,
+  ohne Datei an keinem; eine neuere Datei weckt den ruhenden Baum, auch
+  1 s vor dem Beginn des letzten Laufs, eine ältere nicht; es zählt die
+  Datei, die der Lauf bekommt; eine ohne lesbare Zeit zählt als neu.
 - **`LaeufeTest`, Nexo:** das Pack als letztes `--assets` im Befehl des
   Laufs, ohne Pack der Auftrag, wie er war; ohne Bäume kein Pack und
   eine Zeile im Log; ohne Basis kein Pack, kein Auspacken, und der Renderer
@@ -280,7 +287,10 @@ Plugin das seiner Plattform aus, siehe [Konfiguration](konfiguration.md),
   Ebene; die Frist beginnt neu; nach einem Neustart bleibt die Datei, bis
   die Ebene da ist, und fällt, wenn sie leer bleibt; ohne das Plugin
   sofort weg; zu gross bleibt die alte; eine kaputte Datei wird ersetzt;
-  die Zeile im Status; die Namen der Stufen in der Datei und ihre Ordnung.
+  die Zeile im Status; die Namen der Stufen in der Datei und ihre Ordnung;
+  was ein Lauf bekommt: ohne Datei nichts, mit `renderer.quality-areas:
+  false` die leere Liste in einer eigenen Datei, geschrieben nur bei
+  anderem Inhalt, und die Zeile „aus“ im Status.
 - **`AmpelnTest`:** je Ampel jede Farbe mit dem Wortlaut ihrer Zeile;
   die Welt in beiden Ablagen und als Dimension; der Platz bei 5 GB und
   darunter und an einer Datei statt eines Ordners; ein Port, auf dem

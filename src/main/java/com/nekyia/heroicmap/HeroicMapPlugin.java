@@ -206,10 +206,7 @@ public final class HeroicMapPlugin extends JavaPlugin implements PluginMessageLi
                 schreibeSpieler("Dateien je Spieler", () -> s.schreibe(ebenen.stand(), ebenen.api().knoepfe(),
                         Instant.now().getEpochSecond()));
             }
-            // Nicht beim Stoppen: Dann gehen die Ebenen anderer Plugins vor diesem, und die Frist der Gebiete liefe ab.
-            if (!getServer().isStopping()) {
-                gebiete.pruefe(ebenen.api().gebiete(), installiert, Instant.now());
-            }
+            pruefeGebiete();
         }, 1, 1, TimeUnit.SECONDS);
         getServer().getGlobalRegionScheduler().runAtFixedRate(this, t -> sichtTakt(), 20, 20);
         getServer().getGlobalRegionScheduler().runAtFixedRate(this, t -> ebenenAnMod(), 20, 20);
@@ -223,6 +220,13 @@ public final class HeroicMapPlugin extends JavaPlugin implements PluginMessageLi
         }
         einstellungen = konf;
         laeufe = new Laeufe(konf, getLogger(), getDataFolder().toPath());
+        // Vor jedem Lauf auf dem Stand der Ebenen, nicht erst mit der nächsten Sekunde. Siehe docs/qualitaet.md,
+        // „Was ein Lauf bekommt“.
+        boolean mitGebieten = konf.gebiete();
+        laeufe.gebiete = () -> {
+            pruefeGebiete();
+            return gebiete.fuerLauf(mitGebieten);
+        };
         laeufe.raeumeAuf();
         laeufe.markiere();
         // Die Sprites der Banner: nach dem ersten Schreiben der Ebenen, nach neuen Entwürfen und nach einem Lauf mit
@@ -850,9 +854,19 @@ public final class HeroicMapPlugin extends JavaPlugin implements PluginMessageLi
         }
     }
 
+    /**
+     * Bringt die Datei der Gebiete auf den Stand der Ebenen. Nicht beim Stoppen: Dann gehen die Ebenen anderer
+     * Plugins vor diesem, und die Frist der Gebiete liefe ab.
+     */
+    private void pruefeGebiete() {
+        if (!getServer().isStopping()) {
+            gebiete.pruefe(ebenen.api().gebiete(), installiert, Instant.now());
+        }
+    }
+
     /** Die Zeile der Ebenen, darunter die der Gebiete mit eigener Qualität, wenn es welche gibt. */
     private String ebenenStatus() {
-        String g = gebiete.zeile();
+        String g = gebiete.zeile(einstellungen.gebiete());
         return ebenen.status() + (g == null ? "" : "\n" + g);
     }
 

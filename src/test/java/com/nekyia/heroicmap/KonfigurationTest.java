@@ -179,6 +179,20 @@ class KonfigurationTest {
     }
 
     @Test
+    void gebiete_vorgabe_an_mit_false_aus() throws Exception {
+        Files.createFile(server.resolve("r"));
+        var c = vorgabe();
+        c.set("renderer.binary", "r");
+        assertTrue(Konfiguration.aus(c, server, server).gebiete(), "Vorgabe in config.yml: true");
+        c.set("renderer.quality-areas", false);
+        assertFalse(Konfiguration.aus(c, server, server).gebiete());
+        assertFalse(Konfiguration.aus(c, server, server).mitRenderer(server.resolve("r")).gebiete(), "auch mit dem gewählten Binär");
+        // Fehlt der Schlüssel, etwa in einer config.yml, die sich nicht ergänzen liess, gilt die Vorgabe.
+        c.set("renderer.quality-areas", null);
+        assertTrue(Konfiguration.aus(c, server, server).gebiete());
+    }
+
+    @Test
     void webserver_mit_https() throws Exception {
         Files.createFile(server.resolve("r"));
         Files.createFile(server.resolve("kette.pem"));

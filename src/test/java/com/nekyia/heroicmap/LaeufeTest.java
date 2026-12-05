@@ -1080,6 +1080,41 @@ class LaeufeTest {
         assertEquals(Art.UPDATE, Laeufe.angefangen(baum()));
     }
 
+    // Gebiete mit eigener Stufe
+
+    @Test
+    void die_gebiete_an_jedem_lauf_ausser_am_fortgesetzten_vollen() throws Exception {
+        Path datei = tmp.resolve("qualitaet/gebiete.json");
+        List<String> schalter = List.of("--quality-areas", datei.toString());
+        var l = laeufe(mitStufe(KARTE, "good"));
+        assertFalse(l.plane(Art.VOLL).getFirst().befehl().contains("--quality-areas"), "ohne Datei kein Schalter");
+        l.gebiete = () -> datei;
+        assertEquals(schalter, ende(l.plane(Art.VOLL), 2));
+        Files.createFile(baum().resolve("stand.bin"));
+        assertEquals(List.of("--update", "--quality-areas", datei.toString()), ende(l.plane(Art.UPDATE), 3));
+        assertEquals(schalter, ende(l.plane(Art.UPDATE, null, true), 2), "im Takt");
+        // Ein abgebrochenes Update setzt mit dem Schalter fort.
+        standNeu(2, 1);
+        assertEquals(List.of("--update", "--resume", "--quality-areas", datei.toString()), ende(l.plane(Art.UPDATE), 4));
+        // Ein abgebrochener voller Lauf ohne ihn: Nennt die Datei inzwischen andere Gebiete, finge er von vorn an.
+        standNeu(2, 0);
+        assertEquals(List.of("--quality", "good", "--resume"), ende(l.plane(Art.VOLL), 3));
+        Files.delete(baum().resolve("stand-neu.bin"));
+        // Boden, Nachverdichten und Umpacken nie: Der Renderer lehnte den Schalter dort ab.
+        Files.writeString(baum().resolve("map.json"), "{}");
+        var mitBoden = l.plane(Art.UPDATE);
+        assertEquals(2, mitBoden.size());
+        assertTrue(mitBoden.get(0).befehl().contains("--heights"));
+        assertFalse(mitBoden.get(0).befehl().contains("--quality-areas"));
+        assertTrue(mitBoden.get(1).befehl().contains("--quality-areas"));
+        fertig(l, KARTE);
+        for (Art art : List.of(Art.VERDICHTEN, Art.UMPACKEN)) {
+            var plan = l.plane(art);
+            assertEquals(1, plan.size(), art.toString());
+            assertFalse(plan.getFirst().befehl().contains("--quality-areas"), art.toString());
+        }
+    }
+
     // Leerlauf im Takt
 
     /** Setzt die Zeit der Dateien auf vor den Beginn weniger die Toleranz: zählt nicht als neu. */
@@ -1147,6 +1182,41 @@ class LaeufeTest {
         assertEquals(List.of(), l.plane(Art.UPDATE, null, true));
 
         assertEquals(1, laeufe(KARTE).plane(Art.UPDATE, null, true).size(), "nach einem Neustart läuft der erste Takt");
+    }
+
+    @Test
+    void neuere_gebiete_wecken_den_ruhenden_baum() throws Exception {
+        Path region = Files.createDirectories(tmp.resolve("world/region"));
+        Path mca = Files.writeString(region.resolve("r.0.0.mca"), "x");
+        Path datei = Files.writeString(tmp.resolve("gebiete.json"), "{\"v\":1,\"areas\":[]}");
+        List<String> schalter = List.of("--quality-areas", datei.toString());
+        var l = laeufe(KARTE);
+        l.gebiete = () -> datei;
+        var beginn = fertig(l, KARTE);
+        alt(beginn, mca, region, datei);
+        assertEquals(List.of(), l.plane(Art.UPDATE, null, true), "die Datei ist älter als der Beginn des letzten Laufs");
+
+        // Niemand baut, aber die Gebiete sind andere: Das nächste Update setzt sie um.
+        Files.setLastModifiedTime(datei, FileTime.from(beginn.plusSeconds(1)));
+        assertEquals(schalter, ende(l.plane(Art.UPDATE, null, true), 2));
+        // 1 s vor dem Beginn liegt noch in der Toleranz.
+        Files.setLastModifiedTime(datei, FileTime.from(beginn.minusSeconds(1)));
+        assertEquals(1, l.plane(Art.UPDATE, null, true).size(), "geschrieben kurz vor dem Beginn");
+        alt(beginn, datei);
+        assertEquals(List.of(), l.plane(Art.UPDATE, null, true));
+
+        // Es zählt die Datei, die der Lauf bekommt: mit renderer.quality-areas: false die mit der leeren Liste.
+        Path keine = Files.writeString(tmp.resolve("keine-gebiete.json"), "{\"v\":1,\"areas\":[]}");
+        l.gebiete = () -> keine;
+        assertEquals(List.of("--quality-areas", keine.toString()), ende(l.plane(Art.UPDATE, null, true), 2));
+        alt(beginn, keine);
+        assertEquals(List.of(), l.plane(Art.UPDATE, null, true));
+
+        // Eine Datei, deren Zeit sich nicht lesen lässt, zählt als neu; ohne Datei ruht der Baum wie bisher.
+        l.gebiete = () -> tmp.resolve("fehlt.json");
+        assertEquals(1, l.plane(Art.UPDATE, null, true).size());
+        l.gebiete = () -> null;
+        assertEquals(List.of(), l.plane(Art.UPDATE, null, true));
     }
 
     @Test
