@@ -42,8 +42,11 @@ Der Plan steht als Kommentar an heroic-map-renderer#421, vom Reviewer am
   `minimal` aus `render`. Bei einem Baum zum Download steht der Hinweis auf
   das neue Laden weiter in derselben Zeile wie der Befehl.
 - **Ein Baum, der ohnehin einen vollen Lauf braucht, bekommt `render`.**
-  Endete sein letzter Aufruf mit „erst /heroicmap render <ordner>“, stellt
+  Endete sein letztes Update mit „erst /heroicmap render <ordner>“, stellt
   der volle Lauf die Stufe gleich mit um; `repack` lässt ihn aus.
+- **Nach einem Neustart erst ein Update.** `repack` packt einen Baum erst
+  um, wenn seit dem Start ein Update oder voller Lauf an ihm fertig wurde.
+  Ein offenes Umpacken setzt es ohne fort.
 - **Ein Lauf wie jeder andere:** nie neben einem Update oder vollen Lauf,
   `cancel` bricht ab, der nächste `repack` setzt fort.
 - **Nie von selbst.** Der Takt packt nicht um und setzt kein Umpacken fort.
@@ -64,9 +67,9 @@ Der Plan steht als Kommentar an heroic-map-renderer#421, vom Reviewer am
 - `repack-offen.json` und ihr Feld `ziel` gehören zur Schnittstelle zwischen
   Renderer und Plugin. Name und Feld ändern sich nicht still.
 - Ob ein Baum ohnehin einen vollen Lauf braucht, weiss das Plugin nur aus
-  dem letzten Aufruf seit dem Start des Servers. Nach einem Neustart nennt
-  die Zeile `repack`, bis das erste Update des Takts wieder an dem Baum
-  endet.
+  seinem letzten Update oder vollen Lauf seit dem Start des Servers. Die
+  Zeile `Packung` nennt nach einem Neustart `repack`, bis ein Update an dem
+  Baum endet; der Befehl verlangt so lange erst das Update.
 - Wie lange das Umpacken eines grossen Baums dauert, ist nicht gemessen.
   Doku und CHANGELOG nennen keine Zahl.
 - Wer von einem älteren Plugin zurückkommt, stellt die Stufe mit `repack`
@@ -79,6 +82,9 @@ Der Plan steht als Kommentar an heroic-map-renderer#421, vom Reviewer am
   Kachel neu gezeichnet, wo das Umpacken reicht.
 - **Das Ziel am Befehl,** etwa `repack <ordner> <stufe>`: Danach wichen
   Baum und Config ab, und der Status riete zum Zurückstellen.
+- **Den Zeichenstand selbst vergleichen,** um ohne einen Lauf zu wissen,
+  ob ein Baum voll neu muss: Ob ein Stand zu ihm passt, weiss nur der
+  Renderer, je Look und mit jedem Release anders.
 - **Im Takt fortsetzen:** Nach `cancel` liefe das Umpacken mit dem
   nächsten Takt wieder an.
 - **Die Datei nicht lesen** und nur dem Fehler des Renderers folgen: Ein

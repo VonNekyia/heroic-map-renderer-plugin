@@ -500,9 +500,20 @@ und den Befehl gleich. Die erste Regel, die passt, gilt:
 
 Passt keine, ist nichts zu tun.
 
-- **Nach einem Neustart** weiss das Plugin von Regel 1 nichts mehr, bis das
-  erste Update des Takts wieder an dem Baum endet. So lange nennt die Zeile
-  `repack`.
+- **Nach einem Neustart** weiss das Plugin von Regel 1 nichts mehr; die
+  Zeile `Packung` nennt so lange `repack`. Der Befehl packt einen Baum
+  darum erst um, wenn seit dem Start ein Update oder voller Lauf an ihm
+  fertig wurde, und sagt sonst, was fehlt, siehe „Was `repack` auslässt“.
+  Ein Update ohne Änderung kostet wenig und sagt, ob der Baum einen vollen
+  Lauf braucht. Sonst packte `repack` gleich nach dem Einspielen eines
+  neuen Plugins einen Baum um, den der volle Lauf danach neu zeichnet, und
+  Spieler mit dem Mod lüden ihn zweimal.
+  - **Es zählt der letzte Lauf, der den Stand liest:** ein Update oder
+    voller Lauf, der fertig wurde. Nachverdichten, Umpacken und Boden
+    lesen den Stand nicht (`Laeufe.geprueft`).
+  - **Ein offenes Umpacken** setzt `repack` ohne das Update fort: Der Baum
+    war schon geprüft, und sonst müsste nach jedem Neustart erst ein
+    Update laufen.
 
 ### Der Aufruf
 
@@ -569,6 +580,7 @@ Packung: 2x1-se good, Umpacken nicht fertig: /heroicmap repack 2x1-se setzt fort
 | weicht nicht ab, kein offenes Umpacken | `packt <stufe>, config.yml will nichts anderes` |
 | nur ein voller Lauf stellt um, Regeln 1, 2 und 4 | `packt <stufe>, ` und der Satz der Zeile `Packung` mit `/heroicmap render <ordner>` |
 | mit einem abgebrochenen Lauf: eine Datei aus `Laeufe.OFFEN` oder `gebiete-neu.json` | `ein Lauf ist nicht fertig, erst /heroicmap render <ordner>` nach einem vollen Lauf, sonst `… erst /heroicmap update` |
+| seit dem Start wurde an ihm kein Update und kein voller Lauf fertig, und kein Umpacken ist offen | `seit dem Start wurde noch kein Lauf fertig, erst /heroicmap update` |
 
 Was der Renderer sonst ablehnt, etwa gemerkte Gebiete ohne `stand.bin`,
 zeigt der Status als Fehler des Laufs mit der Zeile des Renderers.

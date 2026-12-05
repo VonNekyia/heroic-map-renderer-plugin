@@ -185,6 +185,15 @@ Plugin das seiner Plattform aus, siehe [Konfiguration](konfiguration.md),
   Richtungen, `cancel` und ein neuer Aufruf danach, der Ausgang
   „verdichtet“, der das Manifest neu lesen lässt, aber nicht als Stand für
   `abdeckt_bis` zählt.
+- **`LaeufeTest`, Umpacken:** der Weg je Stufe von Baum und Config mit dem
+  Wortlaut der Zeile; ein offenes Umpacken mit gleichem, anderem und
+  unlesbarem Ziel; der Aufruf je Baum; was `repack` auslässt, je mit
+  seinem Satz: nichts zu tun, nur ein voller Lauf, ein abgebrochener Lauf,
+  seit dem Start kein fertiger Lauf, auch nach einem Nachverdichten und
+  einem Update mit Fehler; ein Baum, der ohnehin einen vollen Lauf
+  braucht, auch wenn danach ein Nachverdichten lief; die Antwort des
+  Befehls; der Ausgang „umgepackt“, der das Manifest neu lesen lässt, aber
+  nicht als Stand zählt.
 - **`NexoTest`:** ein eigenes kleines Pack im Format von Nexo, ein Zustand
   des Notenblocks mit Modell und Textur: nur `assets/` ohne Präfix, jede
   Datei mit der Zeit 1980-01-01, derselbe Ordner für denselben Inhalt in

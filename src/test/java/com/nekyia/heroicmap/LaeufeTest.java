@@ -536,6 +536,23 @@ class LaeufeTest {
         Files.writeString(baum().resolve("map.json"), "{}");
         Path oben = Files.createDirectories(tmp.resolve("tiles/top-north-s"));
         Files.writeString(oben.resolve("map.json"), "{\"compact\":true}");
+        // Nach dem Start weiss das Plugin nicht, ob ein Baum ohnehin einen vollen Lauf braucht: Das sagt erst ein Update.
+        var gruende = new ArrayList<String>();
+        assertEquals(List.of(), l.planeUmpacken(null, gruende));
+        assertEquals(List.of("2x1-se: seit dem Start wurde noch kein Lauf fertig, erst /heroicmap update", "top-north-s: seit dem Start wurde noch kein Lauf fertig, erst /heroicmap update"), gruende);
+        // Nachverdichten liest den Stand nicht, und ein Update mit einem Fehler wurde nicht fertig.
+        var verdichten = new ArrayList<>(falscher("exit", "0"));
+        verdichten.add("--compact-tree");
+        for (var befehl : List.of(verdichten, falscher("exit", "1"))) {
+            l.starte("Lauf", List.of(new Auftrag("2x1-se", befehl, false)));
+            assertTrue(l.warte(30_000));
+            assertEquals(List.of(), l.planeUmpacken("2x1-se", new ArrayList<>()), befehl.toString());
+        }
+        // Fertig heisst: ohne Änderung oder mit gezeichneten Kacheln.
+        fertig(l, KARTE);
+        l.starte("Update", List.of(new Auftrag("top-north-s", falscher("exit", "0"), false)));
+        assertTrue(l.warte(30_000));
+        assertTrue(l.status().endsWith(", Kacheln gezeichnet"), l::status);
         var plan = l.plane(Art.UMPACKEN);
         assertEquals(2, plan.size());
         assertEquals(List.of(JAVA.toString(), "--repack", baum().toString(), "--quality", "good", "--threads", "6", "--low-priority"),
@@ -548,12 +565,13 @@ class LaeufeTest {
         // Was ausbleibt, je mit einem Satz: nichts zu tun, und unter maximal_compact nur ein voller Lauf.
         Files.writeString(baum().resolve("map.json"), "{\"quality\":\"good\"}");
         Files.writeString(oben.resolve("map.json"), "{\"quality\":\"good\"}");
-        var gruende = new ArrayList<String>();
+        gruende.clear();
         assertEquals(List.of(), l.planeUmpacken(null, gruende));
         assertEquals(List.of("2x1-se: packt good, config.yml will nichts anderes", "top-north-s: packt good, config will small: /heroicmap render "
                 + "top-north-s stellt um und zeichnet jede Kachel neu" + NEU_LADEN), gruende);
 
-        // Ein offenes Umpacken setzt repack fort, mit dem Ziel der Config oder ohne sie mit dem der Datei.
+        // Ein offenes Umpacken setzt repack fort, mit dem Ziel der Config oder ohne sie mit dem der Datei; auch gleich
+        // nach einem Neustart, ohne ein Update davor.
         Files.writeString(baum().resolve("repack-offen.json"), "{\"quelle\":\"maximal\",\"ziel\":\"good\",\"beginn\":1}");
         assertEquals(List.of("--quality", "good"), l.planeUmpacken("2x1-se", new ArrayList<>()).getFirst().befehl().subList(3, 5));
         assertEquals(List.of("--quality", "good"), kompakt(false, KARTE).planeUmpacken(null, new ArrayList<>()).getFirst().befehl().subList(3, 5),
@@ -585,6 +603,7 @@ class LaeufeTest {
     void ein_baum_der_einen_vollen_lauf_braucht_bekommt_render_statt_repack() throws Exception {
         Files.writeString(baum().resolve("map.json"), "{}");
         var l = kompakt(false, mitStufe(KARTE, "good"));
+        fertig(l, KARTE);
         assertEquals(1, l.plane(Art.UMPACKEN).size());
         l.starte("Update", List.of(new Auftrag("2x1-se", falscher("anderer-build"), false)));
         assertTrue(l.warte(30_000));
@@ -596,7 +615,18 @@ class LaeufeTest {
         assertEquals(List.of(), l.planeUmpacken(null, gruende));
         assertEquals(List.of("2x1-se: packt maximal, " + satz), gruende);
         assertEquals("Kein Baum umzupacken.\nAusgelassen: 2x1-se: packt maximal, " + satz, l.starte(Art.UMPACKEN));
-        assertEquals(1, kompakt(false, mitStufe(KARTE, "good")).plane(Art.UMPACKEN).size(), "nach einem Neustart weiss das Plugin es nicht mehr");
+        // Ein Nachverdichten danach verdeckt es nicht: Es liest den Stand nicht.
+        var verdichten = new ArrayList<>(falscher("exit", "0"));
+        verdichten.add("--compact-tree");
+        l.starte("Nachverdichten", List.of(new Auftrag("2x1-se", verdichten, false)));
+        assertTrue(l.warte(30_000));
+        assertTrue(l.status().endsWith(", verdichtet"), l::status);
+        assertTrue(l.status().contains("\nPackung: 2x1-se maximal, " + satz + "\n"), l::status);
+        // Nach einem Neustart weiss das Plugin es nicht mehr. Dann packt repack erst nach einem Update um, das es wieder sagt.
+        var neu = kompakt(false, mitStufe(KARTE, "good"));
+        assertEquals("Kein Baum umzupacken.\nAusgelassen: 2x1-se: seit dem Start wurde noch kein Lauf fertig, erst /heroicmap update", neu.starte(Art.UMPACKEN));
+        assertEquals("Kein Lauf seit dem Start.\nPackung: 2x1-se maximal, config will good: /heroicmap repack 2x1-se stellt um, "
+                + "ohne die Welt neu zu zeichnen", neu.status(), "die Zeile nennt vor dem ersten Lauf weiter repack");
     }
 
     @Test
@@ -621,6 +651,7 @@ class LaeufeTest {
         l.starte("Voller Lauf", List.of(new Auftrag("2x1-se", falscher("sleep"), false)));
         assertTrue(l.starte(Art.UMPACKEN).startsWith("Es läuft schon: Voller Lauf"));
         l.stoppe();
+        fertig(l, KARTE);
         // Das Binär der Tests ist java und kennt --repack nicht: Der Lauf startet und endet mit einem Fehler.
         assertEquals("Umpacken gestartet, die Ausgabe steht im Log: 2x1-se nach good.\nAusgelassen: top-north-s: noch kein Baum zum "
                 + "Umpacken, erst /heroicmap render", l.starte(Art.UMPACKEN));

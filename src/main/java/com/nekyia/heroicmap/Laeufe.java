@@ -92,6 +92,8 @@ final class Laeufe {
     private boolean abgebrochen;
     private final Map<String, Letzter> letzte = new LinkedHashMap<>();
     private final Map<String, Instant> erfolgreich = new LinkedHashMap<>();
+    /** Je Baum der Ausgang seines letzten Updates oder vollen Laufs seit dem Start; nur sie prüfen seinen Stand. */
+    private final Map<String, String> gelesen = new LinkedHashMap<>();
 
     /** Laufen nach jedem Baum, dessen Prozess fertig wurde, auch ohne Änderung, im Faden des Laufs. */
     private final List<Runnable> nachLauf = new CopyOnWriteArrayList<>();
@@ -268,7 +270,8 @@ final class Laeufe {
 
     /**
      * Je Baum, den /heroicmap repack umpackt, ein Aufruf; für jeden anderen ein Satz in {@code gruende}. Ein Baum, der
-     * ohnehin einen vollen Lauf braucht, und einer mit einem abgebrochenen Lauf bleiben aus.
+     * ohnehin einen vollen Lauf braucht, einer mit einem abgebrochenen Lauf und einer, dessen Stand seit dem Start
+     * kein Lauf prüfte, bleiben aus.
      * Siehe docs/laeufe.md, „Umpacken“.
      */
     List<Auftrag> planeUmpacken(String nur, List<String> gruende) {
@@ -280,7 +283,8 @@ final class Laeufe {
             }
             Path ordner = konf.kacheln().resolve(o);
             String stufe = stufe(ordner);
-            Umstellen u = umstellen(baum, stufe, umpackenOffen(ordner), vollNoetig(o));
+            String offen = umpackenOffen(ordner);
+            Umstellen u = umstellen(baum, stufe, offen, vollNoetig(o));
             if (stufe == null) {
                 gruende.add(o + ": noch kein Baum zum Umpacken, erst /heroicmap render");
             } else if (u == null) {
@@ -291,6 +295,10 @@ final class Laeufe {
                 // Der Renderer lehnte ihn ab: Ein abgebrochener Lauf kann andere Gebiete und einen halben Stand haben.
                 gruende.add(o + ": ein Lauf ist nicht fertig, erst "
                         + (angefangen(ordner) == Art.VOLL ? "/heroicmap render " + o : "/heroicmap update"));
+            } else if (offen == null && !geprueft(o)) {
+                // Nach einem Neustart sagt erst ein Update, ob der Baum ohnehin einen vollen Lauf braucht. Ein offenes
+                // Umpacken war schon geprüft.
+                gruende.add(o + ": seit dem Start wurde noch kein Lauf fertig, erst /heroicmap update");
             } else {
                 auftraege.add(new Auftrag(o, umpacken(baum, ordner, u.ziel()), false));
             }
@@ -522,10 +530,19 @@ final class Laeufe {
                 + (baum.download() ? "; danach lädt jeder Spieler mit dem Mod die Karte einmal ganz neu" : ""));
     }
 
-    /** Endete der letzte Lauf des Baums seit dem Start damit, dass erst ein voller Lauf nötig ist, siehe {@link #kurz}? */
+    /**
+     * Endete das letzte Update oder der letzte volle Lauf des Baums seit dem Start damit, dass erst ein voller Lauf
+     * nötig ist, siehe {@link #kurz}?
+     */
     private synchronized boolean vollNoetig(String ordner) {
-        Letzter l = letzte.get(ordner);
-        return l != null && l.ausgang().contains(": erst /heroicmap render ");
+        String ausgang = gelesen.get(ordner);
+        return ausgang != null && ausgang.contains(": erst /heroicmap render ");
+    }
+
+    /** Wurde das letzte Update oder der letzte volle Lauf des Baums seit dem Start fertig? Dann passt sein Stand zum Renderer. */
+    private synchronized boolean geprueft(String ordner) {
+        String ausgang = gelesen.get(ordner);
+        return GEZEICHNET.equals(ausgang) || NICHTS.equals(ausgang);
     }
 
     /**
@@ -817,6 +834,10 @@ final class Laeufe {
                 var letzter = new Letzter(name, Instant.now(), Duration.ofNanos(System.nanoTime() - beginn), ausgang);
                 synchronized (this) {
                     letzte.put(a.baum(), letzter);
+                    // Nachverdichten, Umpacken und Boden lesen den Stand nicht.
+                    if (!verdichten && !a.befehl().contains("--repack") && !a.befehl().contains("--heights")) {
+                        gelesen.put(a.baum(), ausgang);
+                    }
                     // Ein fortgesetzter Lauf behält Kacheln von vor seinem Beginn, Nachverdichten und Umpacken lesen die
                     // Welt nicht; sie zählen nicht.
                     if ((ausgang.equals(GEZEICHNET) || ausgang.equals(NICHTS)) && !a.befehl().contains("--resume")) {
